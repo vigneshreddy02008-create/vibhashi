@@ -1,11 +1,15 @@
 import process from "node:process";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { Pool } from "pg";
 import { hash } from "bcryptjs";
 
 async function main() {
   console.log("🌱 Seeding database...");
 
-  const prisma = new PrismaClient({});
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  const adapter = new PrismaPg(pool);
+  const prisma = new PrismaClient({ adapter });
 
   const hashedPassword = await hash("admin123", 12);
 
