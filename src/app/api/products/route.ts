@@ -1,0 +1,99 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/db";
+
+export async function GET(req: NextRequest) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const all = searchParams.get("all");
+    const search = searchParams.get("search");
+    const category = searchParams.get("category");
+
+    const where: any = {};
+    if (search) {
+      where.OR = [
+        { name: { contains: search, mode: "insensitive" } },
+        { barcode: { contains: search, mode: "insensitive" } },
+        { sku: { contains: search, mode: "insensitive" } },
+      ];
+    }
+    if (category) {
+      where.category = { name: category };
+    }
+
+    const products = all
+      ? await prisma.product.findMany({
+          where: { isActive: true },
+          include: { category: true },
+          orderBy: { name: "asc" },
+        })
+      : await prisma.product.findMany({
+          where,
+          include: { category: true },
+          orderBy: { name: "asc" },
+        });
+
+    return NextResponse.json({ products });
+  } catch (error) {
+    console.error("Products API error:", error);
+    return NextResponse.json({ products: [] }, { status: 200 });
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const data = await req.json();
+    const product = await prisma.product.create({
+      data: {
+        name: data.name,
+        categoryId: data.categoryId,
+        barcode: data.barcode,
+        sku: data.sku,
+        imageUrl: data.imageUrl,
+        fabric: data.fabric,
+        color: data.color,
+        purchasePrice: data.purchasePrice || 0,
+        sellingPrice: data.sellingPrice || 0,
+        stockQuantity: data.stockQuantity || 0,
+        lowStockLevel: data.lowStockLevel || 10,
+        supplier: data.supplier,
+        description: data.description,
+      },
+      include: { category: true },
+    });
+    return NextResponse.json({ product }, { status: 201 });
+  } catch (error) {
+    console.error("Product create error:", error);
+    return NextResponse.json({ error: "Failed to create product" }, { status: 500 });
+  }
+}
+
+export async function PUT(req: NextRequest) {
+  try {
+    const data = await req.json();
+    const { id, ...updateData } = data;
+    const product = await prisma.product.update({
+      where: { id },
+      data: updateData,
+      include: { category: true },
+    });
+    return NextResponse.json({ product });
+  } catch (error) {
+    console.error("Product update error:", error);
+    return NextResponse.json({ error: "Failed to update product" }, { status: 500 });
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get("id");
+    if (!id) {
+      return NextResponse.json({ error: "Product ID required" }, { status: 400 });
+    }
+    await prisma.product.delete({ where: { id } });
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("Product delete error:", error);
+    return NextResponse.json({ error: "Failed to delete product" }, { status: 500 });
+  }
+}

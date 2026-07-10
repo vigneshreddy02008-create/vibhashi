@@ -1,0 +1,151 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/db";
+import { generateInvoiceNumber, incrementInvoiceNumber } from "@/lib/invoice-server";
+
+export async function GET(req: NextRequest) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const search = searchParams.get("search");
+    const limit = parseInt(searchParams.get("limit") || "50");
+
+    const where: any = {};
+    if (search) {
+      where.OR = [
+        { invoiceNumber: { contains: search, mode: "insensitive" } },
+        { customerName: { contains: search, mode: "insensitive" } },
+      ];
+    }
+
+    const invoices = await prisma.invoice.findMany({
+      where,
+      include: {
+        items: true,
+        invoiceCoupon: { include: { coupon: true } },
+        customer: true,
+      },
+      orderBy: { createdAt: "desc" },
+      take: limit,
+    });
+
+    return NextResponse.json({ invoices });
+  } catch (error) {
+    console.error("Invoices API error:", error);
+    return NextResponse.json({ invoices: [] }, { status: 200 });
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const data = await req.json();
+    const invoiceNumber = await generateInvoiceNumber();
+
+    // Create the invoice with all items (both inventory and quick-bill)
+    const invoice = await prisma.invoice.create({
+      data: {
+        invoiceNumber,
+        customerId: data.customerId,
+        customerName: data.customerName || "Walk-in Customer",
+        customerPhone: data.customerPhone || "",
+        subtotal: data.subtotal,
+        discountTotal: data.discountTotal,
+        taxRate: data.taxRate || 0,
+        taxAmount: data.taxAmount || 0,
+        couponDiscount: data.couponDiscount || 0,
+        grandTotal: data.grandTotal,
+        amountPaid: data.amountPaid || data.grandTotal,
+        paymentMethod: data.paymentMethod || "cash",
+        notes: data.notes,
+        items: {
+          create: data.items.map((item: any) => ({
+            productId: item.productId,
+            productName: item.productName,
+            quantity: item.quantity || 1,
+            price: item.price || 0,
+            discountType: item.discountType,
+            discountValue: item.discountValue || 0,
+            discountAmount: item.discountAmount || 0,
+            total: item.total || 0,
+          })),
+        },
+        ...(data.couponId
+          ? {
+              invoiceCoupon: {
+                create: { couponId: data.couponId },
+              },
+            }
+          : {}),
+      },
+      include: {
+        items: true,
+        invoiceCoupon: { include: { coupon: true } },
+      },
+    });
+
+    // Update coupon usage
+    if (data.couponId) {
+      await prisma.coupon.update({
+        where: { id: data.couponId },
+        data: { currentUses: { increment: 1 } },
+      });
+    }
+
+    // Update customer total spent and visit count
+    if (data.customerId) {
+      await prisma.customer.update({
+        where: { id: data.customerId },
+        data: {
+          totalSpent: { increment: data.grandTotal || 0 },
+          visitCount: { increment: 1 },
+          lastVisitAt: new Date(),
+        },
+      });
+    }
+
+    // Handle stock for inventory items and optionally save quick items
+    for (const item of data.items || []) {
+      // For items that came from inventory, decrement stock
+      if (item.productId) {
+        await prisma.product.update({
+          where: { id: item.productId },
+          data: { stockQuantity: { decrement: item.quantity || 1 } },
+        });
+
+        await prisma.stockEntry.create({
+          data: {
+            productId: item.productId,
+            type: "sale",
+            quantity: -(item.quantity || 1),
+            notes: `Sold via invoice ${invoiceNumber}`,
+          },
+        });
+      }
+
+      // For quick-bill items with saveToInventory flag, create product
+      if (item.isQuickItem && item.saveToInventory) {
+        try {
+          await prisma.product.create({
+            data: {
+              name: item.productName || "Quick Item",
+              fabric: item.fabric || "",
+              color: item.color || "",
+              sellingPrice: item.price || 0,
+              purchasePrice: item.purchasePrice || 0,
+              stockQuantity: item.quantity || 1,
+              description: item.notes || "",
+              isActive: true,
+            },
+          });
+        } catch (err) {
+          console.error("Failed to save quick item to inventory:", err);
+        }
+      }
+    }
+
+    await incrementInvoiceNumber();
+
+    return NextResponse.json({ invoice }, { status: 201 });
+  } catch (error) {
+    console.error("Invoice create error:", error);
+    return NextResponse.json({ error: "Failed to create invoice" }, { status: 500 });
+  }
+}

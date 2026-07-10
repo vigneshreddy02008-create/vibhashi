@@ -1,0 +1,233 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============ AUTH (NextAuth) ============
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  password      String?
+  role          String    @default("admin")
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts Account[]
+  sessions Session[]
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ============ BUSINESS SETTINGS ============
+model BusinessSetting {
+  id                String  @id @default("default")
+  businessName      String  @default("Vibhashi Boutique")
+  address           String  @default("")
+  phone             String  @default("")
+  email             String  @default("")
+  gstNumber         String  @default("")
+  logoUrl           String  @default("")
+  invoicePrefix     String  @default("INV")
+  invoiceNextNumber Int     @default(1)
+  taxRate           Float   @default(0)
+  currency          String  @default("₹")
+  lowStockThreshold Int     @default(10)
+  enableGst         Boolean @default(true)
+  enableCoupons     Boolean @default(true)
+  thermalPrinterEnabled Boolean @default(false)
+  updatedAt         DateTime @updatedAt
+}
+
+// ============ CATEGORIES ============
+model Category {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  description String?
+  imageUrl    String?
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  products Product[]
+}
+
+// ============ PRODUCTS ============
+model Product {
+  id            String       @id @default(cuid())
+  name          String
+  categoryId    String?
+  barcode       String?      @unique
+  sku           String?      @unique
+  imageUrl      String?
+  fabric        String?
+  color         String?
+  purchasePrice Float        @default(0)
+  sellingPrice  Float        @default(0)
+  stockQuantity Int          @default(0)
+  lowStockLevel Int          @default(10)
+  supplier      String?
+  description   String?
+  isActive      Boolean      @default(true)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  category          Category?          @relation(fields: [categoryId], references: [id])
+  invoiceItems      InvoiceItem[]
+  stockEntries      StockEntry[]
+  purchaseEntries   PurchaseEntry[]
+}
+
+// ============ CUSTOMERS ============
+model Customer {
+  id             String    @id @default(cuid())
+  name           String
+  phone          String    @unique
+  email          String?
+  address        String?
+  totalSpent     Float     @default(0)
+  visitCount     Int       @default(0)
+  lastVisitAt    DateTime?
+  notes          String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  invoices Invoice[]
+}
+
+// ============ COUPONS ============
+model Coupon {
+  id              String    @id @default(cuid())
+  name            String
+  code            String    @unique
+  imageUrl        String?
+  discountType    String    @default("fixed") // "fixed" or "percentage"
+  discountValue   Float     @default(0)
+  minPurchase     Float     @default(0)
+  maxUses         Int       @default(0)
+  currentUses     Int       @default(0)
+  validFrom       DateTime
+  validUntil      DateTime
+  isActive        Boolean   @default(true)
+  termsConditions String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  invoiceCoupons InvoiceCoupon[]
+}
+
+// ============ INVOICES ============
+model Invoice {
+  id              String    @id @default(cuid())
+  invoiceNumber   String    @unique
+  customerId      String?
+  customerName    String    @default("")
+  customerPhone   String    @default("")
+  subtotal        Float     @default(0)
+  discountTotal   Float     @default(0)
+  taxRate         Float     @default(0)
+  taxAmount       Float     @default(0)
+  couponDiscount  Float     @default(0)
+  grandTotal      Float     @default(0)
+  amountPaid      Float     @default(0)
+  paymentMethod   String    @default("cash") // "cash", "upi", "card", "mixed"
+  paymentStatus   String    @default("paid") // "paid", "pending", "partial"
+  notes           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  customer      Customer?        @relation(fields: [customerId], references: [id])
+  items         InvoiceItem[]
+  invoiceCoupon InvoiceCoupon?
+}
+
+model InvoiceItem {
+  id              String  @id @default(cuid())
+  invoiceId       String
+  productId       String?
+  productName     String
+  quantity        Int     @default(1)
+  price           Float   @default(0)
+  discountType    String? // "percentage", "fixed", or null
+  discountValue   Float   @default(0)
+  discountAmount  Float   @default(0)
+  total           Float   @default(0)
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id])
+}
+
+model InvoiceCoupon {
+  id        String @id @default(cuid())
+  invoiceId String @unique
+  couponId  String
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  coupon  Coupon  @relation(fields: [couponId], references: [id])
+}
+
+// ============ INVENTORY ============
+model StockEntry {
+  id          String   @id @default(cuid())
+  productId   String
+  type        String   // "purchase", "sale", "adjustment", "return"
+  quantity    Int
+  notes       String?
+  createdAt   DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id])
+}
+
+model PurchaseEntry {
+  id          String   @id @default(cuid())
+  productId   String
+  supplier    String?
+  quantity    Int
+  unitPrice   Float    @default(0)
+  totalCost   Float    @default(0)
+  notes       String?
+  createdAt   DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id])
+}
