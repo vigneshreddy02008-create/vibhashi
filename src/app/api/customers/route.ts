@@ -18,10 +18,12 @@ export async function GET(req: NextRequest) {
     const customers = await prisma.customer.findMany({
       where,
       orderBy: { createdAt: "desc" },
-      take: limit,
+      take: Math.min(limit, 100),
     });
 
-    return NextResponse.json({ customers });
+    const response = NextResponse.json({ customers });
+    response.headers.set("Cache-Control", "public, s-maxage=30, stale-while-revalidate=60");
+    return response;
   } catch (error) {
     console.error("Customers API error:", error);
     return NextResponse.json({ customers: [] }, { status: 200 });

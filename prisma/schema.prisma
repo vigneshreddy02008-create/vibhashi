@@ -179,6 +179,10 @@ model Invoice {
   customer      Customer?        @relation(fields: [customerId], references: [id])
   items         InvoiceItem[]
   invoiceCoupon InvoiceCoupon?
+
+  @@index([createdAt])
+  @@index([customerId])
+  @@index([paymentMethod])
 }
 
 model InvoiceItem {
@@ -195,6 +199,10 @@ model InvoiceItem {
 
   invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   product Product? @relation(fields: [productId], references: [id])
+
+  @@index([invoiceId])
+  @@index([productId])
+  @@index([productName])
 }
 
 model InvoiceCoupon {
@@ -204,6 +212,8 @@ model InvoiceCoupon {
 
   invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
   coupon  Coupon  @relation(fields: [couponId], references: [id])
+
+  @@index([couponId])
 }
 
 // ============ INVENTORY ============
@@ -216,6 +226,10 @@ model StockEntry {
   createdAt   DateTime @default(now())
 
   product Product @relation(fields: [productId], references: [id])
+
+  @@index([productId])
+  @@index([type])
+  @@index([createdAt])
 }
 
 model PurchaseEntry {
@@ -229,4 +243,7 @@ model PurchaseEntry {
   createdAt   DateTime @default(now())
 
   product Product @relation(fields: [productId], references: [id])
+
+  @@index([productId])
+  @@index([createdAt])
 }

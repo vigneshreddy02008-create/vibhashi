@@ -13,30 +13,14 @@ export async function GET() {
       });
     }
 
-    return NextResponse.json({ settings });
+    const response = NextResponse.json({ settings });
+    response.headers.set("Cache-Control", "public, s-maxage=60, stale-while-revalidate=120");
+    return response;
   } catch (error) {
     console.error("Settings API error:", error);
-    return NextResponse.json(
-      {
-        settings: {
-          businessName: "Vibhashi Boutique",
-          address: "",
-          phone: "",
-          email: "",
-          gstNumber: "",
-          logoUrl: "",
-          invoicePrefix: "INV",
-          invoiceNextNumber: 1,
-          taxRate: 0,
-          currency: "₹",
-          lowStockThreshold: 10,
-          enableGst: true,
-          enableCoupons: true,
-          thermalPrinterEnabled: false,
-        },
-      },
-      { status: 200 }
-    );
+    return NextResponse.json({
+      settings: { businessName: "Vibhashi Boutique", address: "", phone: "", email: "", gstNumber: "", logoUrl: "", invoicePrefix: "INV", invoiceNextNumber: 1, taxRate: 0, currency: "₹", lowStockThreshold: 10, enableGst: true, enableCoupons: true, thermalPrinterEnabled: false },
+    }, { status: 200 });
   }
 }
 

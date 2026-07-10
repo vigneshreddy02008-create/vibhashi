@@ -6,7 +6,8 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const all = searchParams.get("all");
     const search = searchParams.get("search");
-    const category = searchParams.get("category");
+    const category = searchParams.get("cat");
+    const includeCategory = searchParams.get("withCategory") === "true";
 
     const where: any = {};
     if (search) {
@@ -20,19 +21,23 @@ export async function GET(req: NextRequest) {
       where.category = { name: category };
     }
 
-    const products = all
-      ? await prisma.product.findMany({
+    const products = await (all
+      ? prisma.product.findMany({
           where: { isActive: true },
-          include: { category: true },
+          include: includeCategory ? { category: true } : undefined,
           orderBy: { name: "asc" },
+          take: 200, // limit to prevent overload
         })
-      : await prisma.product.findMany({
+      : prisma.product.findMany({
           where,
-          include: { category: true },
+          include: includeCategory ? { category: true } : undefined,
           orderBy: { name: "asc" },
-        });
+          take: 200,
+        }));
 
-    return NextResponse.json({ products });
+    const response = NextResponse.json({ products });
+    response.headers.set("Cache-Control", "public, s-maxage=30, stale-while-revalidate=60");
+    return response;
   } catch (error) {
     console.error("Products API error:", error);
     return NextResponse.json({ products: [] }, { status: 200 });

@@ -16,9 +16,12 @@ export async function GET(req: NextRequest) {
     const coupons = await prisma.coupon.findMany({
       where,
       orderBy: { createdAt: "desc" },
+      take: 100,
     });
 
-    return NextResponse.json({ coupons });
+    const response = NextResponse.json({ coupons });
+    response.headers.set("Cache-Control", "public, s-maxage=30, stale-while-revalidate=60");
+    return response;
   } catch (error) {
     console.error("Coupons API error:", error);
     return NextResponse.json({ coupons: [] }, { status: 200 });

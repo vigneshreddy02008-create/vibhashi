@@ -17,6 +17,10 @@ function createPrismaClient() {
   const pool = new Pool({
     connectionString: databaseUrl,
     ssl: { rejectUnauthorized: false },
+    max: 10,                         // Max connections in pool
+    idleTimeoutMillis: 30000,         // Close idle connections after 30s
+    connectionTimeoutMillis: 5000,    // Fail fast if can't connect
+    allowExitOnIdle: true,            // Allows the pool to close when serverless function ends
   });
   const adapter = new PrismaPg(pool);
   return new PrismaClient({ adapter });

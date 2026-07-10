@@ -7,6 +7,7 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const search = searchParams.get("search");
     const limit = parseInt(searchParams.get("limit") || "50");
+    const includeDetails = searchParams.get("details") === "true";
 
     const where: any = {};
     if (search) {
@@ -16,18 +17,19 @@ export async function GET(req: NextRequest) {
       ];
     }
 
+    // Only include items/coupon/customer when details=true (list view doesn't need them)
     const invoices = await prisma.invoice.findMany({
       where,
-      include: {
-        items: true,
-        invoiceCoupon: { include: { coupon: true } },
-        customer: true,
-      },
+      include: includeDetails
+        ? { items: true, invoiceCoupon: { include: { coupon: true } }, customer: true }
+        : { items: { select: { id: true } } }, // just count items
       orderBy: { createdAt: "desc" },
       take: limit,
     });
 
-    return NextResponse.json({ invoices });
+    const response = NextResponse.json({ invoices });
+    response.headers.set("Cache-Control", "public, s-maxage=30, stale-while-revalidate=60");
+    return response;
   } catch (error) {
     console.error("Invoices API error:", error);
     return NextResponse.json({ invoices: [] }, { status: 200 });
