@@ -119,6 +119,7 @@ model Product {
 
   @@index([isActive])
   @@index([categoryId])
+}
 
 // ============ CUSTOMERS ============
 model Customer {
