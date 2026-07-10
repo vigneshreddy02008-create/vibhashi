@@ -8,6 +8,6 @@ export const proxy = withAuth({
 
 export const config = {
   matcher: [
-    "/((?!login|register|_next/static|_next/image|favicon.ico|manifest.json|sw.js|api/auth).*)",
+    "/((?!login|register|_next/static|_next/image|favicon.ico|manifest.json|sw.js|api/auth|api/health).*)",
   ],
 };
