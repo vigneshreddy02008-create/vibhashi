@@ -1,12 +1,11 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import {
@@ -17,10 +16,10 @@ import {
   IndianRupee,
   ShoppingBag,
   Clock,
-  TrendingUp,
   Loader2,
 } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
+import { useFetch, mutate } from "@/lib/use-fetch";
 
 interface Customer {
   id: string;
@@ -34,30 +33,12 @@ interface Customer {
 }
 
 export default function CustomersPage() {
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: resp, isLoading } = useFetch<{ customers: Customer[] }>("/api/customers");
+  const customers = resp?.customers || [];
   const [searchQuery, setSearchQuery] = useState("");
   const [showDialog, setShowDialog] = useState(false);
   const [form, setForm] = useState({ name: "", phone: "", email: "" });
   const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    fetchCustomers();
-  }, []);
-
-  const fetchCustomers = async () => {
-    try {
-      const res = await fetch("/api/customers");
-      if (res.ok) {
-        const data = await res.json();
-        setCustomers(data.customers || []);
-      }
-    } catch (err) {
-      console.error("Failed to fetch customers:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const filteredCustomers = customers.filter((c) =>
     c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -80,7 +61,7 @@ export default function CustomersPage() {
         toast.success("Customer added");
         setShowDialog(false);
         setForm({ name: "", phone: "", email: "" });
-        fetchCustomers();
+        mutate("/api/customers");
       } else {
         const err = await res.json();
         toast.error(err.error || "Failed to add customer");
@@ -92,7 +73,7 @@ export default function CustomersPage() {
     }
   };
 
-  if (loading) {
+  if (isLoading) {
     return (
       <div className="flex items-center justify-center h-64">
         <Loader2 className="w-8 h-8 animate-spin text-violet-500" />

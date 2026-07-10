@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,6 +21,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
+import { useFetch, mutate } from "@/lib/use-fetch";
 
 interface Product {
   id: string;
@@ -40,31 +41,13 @@ interface Product {
 const CATEGORIES = ["Sarees", "Lehengas", "Kurtis", "Dupattas", "Blouses", "Accessories"];
 
 export default function ProductsPage() {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: resp, isLoading } = useFetch<{ products: Product[] }>("/api/products?all=true");
+  const products = resp?.products || [];
   const [searchQuery, setSearchQuery] = useState("");
   const [showDialog, setShowDialog] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState<Record<string, any>>({});
-
-  useEffect(() => {
-    fetchProducts();
-  }, []);
-
-  const fetchProducts = async () => {
-    try {
-      const res = await fetch("/api/products?all=true");
-      if (res.ok) {
-        const data = await res.json();
-        setProducts(data.products || []);
-      }
-    } catch (err) {
-      console.error("Failed to fetch products:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const filteredProducts = products.filter((p) =>
     p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -104,7 +87,7 @@ export default function ProductsPage() {
         if (res.ok) {
           toast.success("Product updated");
           setShowDialog(false);
-          fetchProducts();
+          mutate("/api/products?all=true");
         } else {
           const err = await res.json();
           toast.error(err.error || "Failed to update");
@@ -118,7 +101,7 @@ export default function ProductsPage() {
         if (res.ok) {
           toast.success("Product added");
           setShowDialog(false);
-          fetchProducts();
+          mutate("/api/products?all=true");
         } else {
           const err = await res.json();
           toast.error(err.error || "Failed to add");
@@ -137,7 +120,7 @@ export default function ProductsPage() {
       const res = await fetch(`/api/products?id=${id}`, { method: "DELETE" });
       if (res.ok) {
         toast.success("Product deleted");
-        fetchProducts();
+        mutate("/api/products?all=true");
       } else {
         toast.error("Failed to delete");
       }
@@ -146,7 +129,7 @@ export default function ProductsPage() {
     }
   };
 
-  if (loading) {
+  if (isLoading) {
     return (
       <div className="flex items-center justify-center h-64">
         <Loader2 className="w-8 h-8 animate-spin text-violet-500" />

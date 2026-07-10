@@ -43,6 +43,7 @@ import {
 import { formatCurrency } from "@/lib/format";
 import { generatePDF } from "@/lib/invoice";
 import { QRCodeSVG } from "qrcode.react";
+import { useFetch, mutate } from "@/lib/use-fetch";
 
 // ======== Types ========
 interface InvoiceItem {
@@ -179,40 +180,28 @@ export default function BillingPage() {
   const grandTotal = afterDiscount + taxAmount - couponDiscount;
   const balanceAmount = Math.max(0, grandTotal - amountPaid);
 
-  // Fetch data
+  // SWR data fetching (cached across navigations)
+  const { data: prodResp } = useFetch<{ products: Product[] }>("/api/products?all=true");
+  const { data: custResp } = useFetch<{ customers: Customer[] }>("/api/customers");
+  const { data: coupResp } = useFetch<{ coupons: Coupon[] }>("/api/coupons");
+  const { data: settingsResp } = useFetch<{ settings: BusinessSettings }>("/api/settings");
+
   useEffect(() => {
-    async function fetchData() {
-      try {
-        const [prodRes, custRes, coupRes, settingsRes] = await Promise.all([
-          fetch("/api/products?all=true"),
-          fetch("/api/customers"),
-          fetch("/api/coupons"),
-          fetch("/api/settings"),
-        ]);
-        if (prodRes.ok) {
-          const data = await prodRes.json();
-          setProducts(data.products || data || []);
-        }
-        if (custRes.ok) {
-          const data = await custRes.json();
-          setCustomers(data.customers || []);
-        }
-        if (coupRes.ok) {
-          const data = await coupRes.json();
-          setCoupons(data.coupons || []);
-        }
-        if (settingsRes.ok) {
-          const data = await settingsRes.json();
-          setBusinessSettings(data.settings);
-          if (data.settings?.taxRate) setTaxRate(data.settings.taxRate);
-          if (data.settings?.enableGst) setEnableGst(data.settings.enableGst);
-        }
-      } catch (err) {
-        console.error("Failed to fetch data:", err);
-      }
+    if (prodResp?.products) setProducts(prodResp.products);
+  }, [prodResp]);
+  useEffect(() => {
+    if (custResp?.customers) setCustomers(custResp.customers);
+  }, [custResp]);
+  useEffect(() => {
+    if (coupResp?.coupons) setCoupons(coupResp.coupons);
+  }, [coupResp]);
+  useEffect(() => {
+    if (settingsResp?.settings) {
+      setBusinessSettings(settingsResp.settings);
+      if (settingsResp.settings?.taxRate) setTaxRate(settingsResp.settings.taxRate);
+      if (settingsResp.settings?.enableGst) setEnableGst(settingsResp.settings.enableGst);
     }
-    fetchData();
-  }, []);
+  }, [settingsResp]);
 
   // Initialize amount paid to grand total only when items first become non-empty
   const hasSetInitialPaid = useRef(false);
@@ -449,6 +438,7 @@ export default function BillingPage() {
         setInvoiceResult(result.invoice);
         setShowCheckoutDialog(false);
         setShowInvoiceDialog(true);
+        mutate("/api/invoices");
       } else {
         const err = await res.json();
         toast.error(err.error || "Failed to create invoice");

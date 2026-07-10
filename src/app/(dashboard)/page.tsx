@@ -1,15 +1,14 @@
 "use client";
 
-import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatCurrency } from "@/lib/format";
+import { useFetch } from "@/lib/use-fetch";
 import {
   TrendingUp,
-  TrendingDown,
   IndianRupee,
   ShoppingBag,
   Users,
@@ -17,23 +16,16 @@ import {
   Package,
   AlertTriangle,
   ArrowUpRight,
-  Clock,
-  Sparkles,
-  Store,
 } from "lucide-react";
 import Link from "next/link";
 import {
-  BarChart,
-  Bar,
+  AreaChart,
+  Area,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  LineChart,
-  Line,
-  Area,
-  AreaChart,
 } from "recharts";
 
 interface DashboardData {
@@ -67,28 +59,11 @@ interface DashboardData {
   }>;
   couponUsage: number;
   totalProfit: number;
+  newCustomersThisMonth: number;
 }
 
 export default function Dashboard() {
-  const [data, setData] = useState<DashboardData | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    async function fetchDashboard() {
-      try {
-        const res = await fetch("/api/dashboard");
-        if (res.ok) {
-          const json = await res.json();
-          setData(json);
-        }
-      } catch {
-        // Use fallback data
-      } finally {
-        setLoading(false);
-      }
-    }
-    fetchDashboard();
-  }, []);
+  const { data, isLoading } = useFetch<DashboardData>("/api/dashboard");
 
   const dashboardData: DashboardData = data || {
     todaySales: 0,
@@ -97,6 +72,7 @@ export default function Dashboard() {
     totalProducts: 0,
     totalProfit: 0,
     couponUsage: 0,
+    newCustomersThisMonth: 0,
     recentInvoices: [],
     lowStockProducts: [],
     bestSellingProducts: [],
@@ -124,7 +100,7 @@ export default function Dashboard() {
     show: { opacity: 1, y: 0 },
   };
 
-  if (loading) {
+  if (isLoading) {
     return (
       <div className="space-y-6">
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">

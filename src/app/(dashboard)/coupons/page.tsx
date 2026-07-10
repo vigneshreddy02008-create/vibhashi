@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +13,7 @@ import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
 import { Ticket, Plus, Percent, IndianRupee, Calendar, Loader2 } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
+import { useFetch, mutate } from "@/lib/use-fetch";
 
 interface Coupon {
   id: string;
@@ -30,30 +31,12 @@ interface Coupon {
 }
 
 export default function CouponsPage() {
-  const [coupons, setCoupons] = useState<Coupon[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: resp, isLoading } = useFetch<{ coupons: Coupon[] }>("/api/coupons");
+  const coupons = resp?.coupons || [];
   const [showDialog, setShowDialog] = useState(false);
   const [editingCoupon, setEditingCoupon] = useState<Coupon | null>(null);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState<Record<string, any>>({});
-
-  useEffect(() => {
-    fetchCoupons();
-  }, []);
-
-  const fetchCoupons = async () => {
-    try {
-      const res = await fetch("/api/coupons");
-      if (res.ok) {
-        const data = await res.json();
-        setCoupons(data.coupons || []);
-      }
-    } catch (err) {
-      console.error("Failed to fetch coupons:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const openNewDialog = () => {
     setEditingCoupon(null);
@@ -92,7 +75,7 @@ export default function CouponsPage() {
         if (res.ok) {
           toast.success("Coupon updated");
           setShowDialog(false);
-          fetchCoupons();
+          mutate("/api/coupons");
         } else {
           const err = await res.json();
           toast.error(err.error || "Failed to update");
@@ -106,7 +89,7 @@ export default function CouponsPage() {
         if (res.ok) {
           toast.success("Coupon created");
           setShowDialog(false);
-          fetchCoupons();
+          mutate("/api/coupons");
         } else {
           const err = await res.json();
           toast.error(err.error || "Failed to create");
@@ -126,7 +109,7 @@ export default function CouponsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: coupon.id, isActive: !coupon.isActive }),
       });
-      fetchCoupons();
+      mutate("/api/coupons");
     } catch {}
   };
 
@@ -136,12 +119,12 @@ export default function CouponsPage() {
       const res = await fetch(`/api/coupons?id=${id}`, { method: "DELETE" });
       if (res.ok) {
         toast.success("Coupon deleted");
-        fetchCoupons();
+        mutate("/api/coupons");
       }
     } catch {}
   };
 
-  if (loading) {
+  if (isLoading) {
     return (
       <div className="flex items-center justify-center h-64">
         <Loader2 className="w-8 h-8 animate-spin text-violet-500" />

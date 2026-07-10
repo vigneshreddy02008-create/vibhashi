@@ -35,9 +35,9 @@ import {
   Trash2,
   Loader2,
 } from "lucide-react";
+import { useFetch, mutate } from "@/lib/use-fetch";
 
 export default function SettingsPage() {
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
   const [business, setBusiness] = useState({
@@ -60,44 +60,34 @@ export default function SettingsPage() {
     lowStockThreshold: 10,
   });
 
-  useEffect(() => {
-    fetchSettings();
-    fetchUsers();
-  }, []);
+  const { data: settingsResp, isLoading: settingsLoading } = useFetch<{ settings: any }>("/api/settings");
 
-  const fetchSettings = async () => {
-    try {
-      const res = await fetch("/api/settings");
-      if (res.ok) {
-        const data = await res.json();
-        const s = data.settings;
-        if (s) {
-          setBusiness({
-            businessName: s.businessName || "Vibhashi Boutique",
-            address: s.address || "",
-            phone: s.phone || "",
-            email: s.email || "",
-            gstNumber: s.gstNumber || "",
-            logoUrl: s.logoUrl || "",
-          });
-          setInvoiceSettings({
-            invoicePrefix: s.invoicePrefix || "INV",
-            invoiceNextNumber: s.invoiceNextNumber || 1,
-            taxRate: s.taxRate || 0,
-            currency: s.currency || "₹",
-            enableGst: s.enableGst ?? true,
-            enableCoupons: s.enableCoupons ?? true,
-            thermalPrinterEnabled: s.thermalPrinterEnabled || false,
-            lowStockThreshold: s.lowStockThreshold || 10,
-          });
-        }
-      }
-    } catch (err) {
-      console.error("Failed to load settings:", err);
-    } finally {
-      setLoading(false);
+  useEffect(() => {
+    const s = settingsResp?.settings;
+    if (s) {
+      setBusiness({
+        businessName: s.businessName || "Vibhashi Boutique",
+        address: s.address || "",
+        phone: s.phone || "",
+        email: s.email || "",
+        gstNumber: s.gstNumber || "",
+        logoUrl: s.logoUrl || "",
+      });
+      setInvoiceSettings({
+        invoicePrefix: s.invoicePrefix || "INV",
+        invoiceNextNumber: s.invoiceNextNumber || 1,
+        taxRate: s.taxRate || 0,
+        currency: s.currency || "₹",
+        enableGst: s.enableGst ?? true,
+        enableCoupons: s.enableCoupons ?? true,
+        thermalPrinterEnabled: s.thermalPrinterEnabled || false,
+        lowStockThreshold: s.lowStockThreshold || 10,
+      });
     }
-  };
+  }, [settingsResp]);
+
+  const { data: usersResp, isLoading: usersLoading } = useFetch<{ users: any[] }>("/api/users");
+  const users = usersResp?.users || [];
 
   const handleSave = async () => {
     setSaving(true);
@@ -112,6 +102,7 @@ export default function SettingsPage() {
       });
       if (res.ok) {
         toast.success("Settings saved successfully!");
+        mutate("/api/settings");
       } else {
         toast.error("Failed to save settings");
       }
@@ -131,21 +122,8 @@ export default function SettingsPage() {
   };
 
   // Users Management
-  const [users, setUsers] = useState<any[]>([]);
-  const [usersLoading, setUsersLoading] = useState(true);
   const [showAddUser, setShowAddUser] = useState(false);
   const [newUser, setNewUser] = useState({ name: "", email: "", role: "staff" });
-
-  const fetchUsers = async () => {
-    try {
-      const res = await fetch("/api/users");
-      if (res.ok) {
-        const data = await res.json();
-        setUsers(data.users);
-      }
-    } catch {}
-    setUsersLoading(false);
-  };
 
   const handleAddUser = async () => {
     if (!newUser.email) {
@@ -162,7 +140,7 @@ export default function SettingsPage() {
         toast.success("User added successfully");
         setShowAddUser(false);
         setNewUser({ name: "", email: "", role: "staff" });
-        fetchUsers();
+        mutate("/api/users");
       } else {
         const data = await res.json();
         toast.error(data.error || "Failed to add user");
@@ -181,7 +159,7 @@ export default function SettingsPage() {
       });
       if (res.ok) {
         toast.success(`User ${user.isActive ? "deactivated" : "activated"}`);
-        fetchUsers();
+        mutate("/api/users");
       }
     } catch {}
   };
@@ -192,13 +170,15 @@ export default function SettingsPage() {
       const res = await fetch(`/api/users/${user.id}`, { method: "DELETE" });
       if (res.ok) {
         toast.success("User deleted");
-        fetchUsers();
+        mutate("/api/users");
       } else {
         const data = await res.json();
         toast.error(data.error || "Failed to delete user");
       }
     } catch {}
   };
+
+  const loading = settingsLoading;
 
   if (loading) {
     return (

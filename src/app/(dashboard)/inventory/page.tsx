@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +20,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
+import { useFetch, mutate } from "@/lib/use-fetch";
 
 interface Product {
   id: string;
@@ -32,31 +33,13 @@ interface Product {
 }
 
 export default function InventoryPage() {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: resp, isLoading } = useFetch<{ products: Product[] }>("/api/products?all=true");
+  const products = resp?.products || [];
   const [searchQuery, setSearchQuery] = useState("");
   const [showPurchaseDialog, setShowPurchaseDialog] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [purchaseForm, setPurchaseForm] = useState({ quantity: 1, unitPrice: 0, supplier: "" });
   const [purchasing, setPurchasing] = useState(false);
-
-  useEffect(() => {
-    fetchInventory();
-  }, []);
-
-  const fetchInventory = async () => {
-    try {
-      const res = await fetch("/api/products?all=true");
-      if (res.ok) {
-        const data = await res.json();
-        setProducts(data.products || []);
-      }
-    } catch (err) {
-      console.error("Failed to fetch inventory:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const filteredInventory = products.filter((item) =>
     item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -89,7 +72,7 @@ export default function InventoryPage() {
       if (res.ok) {
         toast.success(`Purchased ${purchaseForm.quantity} units`);
         setShowPurchaseDialog(false);
-        fetchInventory();
+        mutate("/api/products?all=true");
       } else {
         const err = await res.json();
         toast.error(err.error || "Failed to purchase");
@@ -101,7 +84,7 @@ export default function InventoryPage() {
     }
   };
 
-  if (loading) {
+  if (isLoading) {
     return (
       <div className="flex items-center justify-center h-64">
         <Loader2 className="w-8 h-8 animate-spin text-violet-500" />

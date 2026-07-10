@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { formatCurrency } from "@/lib/format";
+import { useFetch } from "@/lib/use-fetch";
 
 interface Invoice {
   id: string;
@@ -41,27 +42,9 @@ const getPaymentColor = (method: string) => {
 };
 
 export default function InvoicesPage() {
-  const [invoices, setInvoices] = useState<Invoice[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: resp, isLoading } = useFetch<{ invoices: Invoice[] }>("/api/invoices");
+  const invoices = resp?.invoices || [];
   const [searchQuery, setSearchQuery] = useState("");
-
-  useEffect(() => {
-    fetchInvoices();
-  }, []);
-
-  const fetchInvoices = async () => {
-    try {
-      const res = await fetch("/api/invoices");
-      if (res.ok) {
-        const data = await res.json();
-        setInvoices(data.invoices || []);
-      }
-    } catch (err) {
-      console.error("Failed to fetch invoices:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const filteredInvoices = invoices.filter((inv) =>
     inv.invoiceNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -121,7 +104,7 @@ export default function InvoicesPage() {
     }
   };
 
-  if (loading) {
+  if (isLoading) {
     return (
       <div className="flex items-center justify-center h-64">
         <Loader2 className="w-8 h-8 animate-spin text-violet-500" />

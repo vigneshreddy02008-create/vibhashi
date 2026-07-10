@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,6 +18,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
+import { useFetch } from "@/lib/use-fetch";
 import {
   BarChart,
   Bar,
@@ -49,28 +50,9 @@ interface MonthlySales {
 }
 
 export default function ReportsPage() {
-  const [stats, setStats] = useState<ReportStats | null>(null);
-  const [monthlySales, setMonthlySales] = useState<MonthlySales[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    fetchReports();
-  }, []);
-
-  const fetchReports = async () => {
-    try {
-      const res = await fetch("/api/reports");
-      if (res.ok) {
-        const data = await res.json();
-        setStats(data.stats);
-        setMonthlySales(data.monthlySales || []);
-      }
-    } catch (err) {
-      console.error("Failed to fetch reports:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const { data: resp, isLoading } = useFetch<{ stats: ReportStats; monthlySales: MonthlySales[] }>("/api/reports");
+  const stats = resp?.stats || null;
+  const monthlySales = resp?.monthlySales || [];
 
   const handleExport = () => {
     if (!stats) return;
@@ -96,7 +78,7 @@ export default function ReportsPage() {
     toast.success("Report exported");
   };
 
-  if (loading) {
+  if (isLoading) {
     return (
       <div className="flex items-center justify-center h-64">
         <Loader2 className="w-8 h-8 animate-spin text-violet-500" />
