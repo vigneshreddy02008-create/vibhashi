@@ -1,25 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
 import {
   TrendingUp,
   IndianRupee,
   ShoppingBag,
   Users,
-  BarChart3,
   Download,
-  Calendar,
-  FileText,
+  BarChart3,
   Ticket,
   Package,
-  ArrowUpRight,
-  Store,
+  FileText,
+  Loader2,
 } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
 import {
@@ -30,42 +26,91 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
-  LineChart,
-  Line,
 } from "recharts";
 
-const monthlySales = [
-  { month: "Jan", sales: 185000, profit: 52000, quickSales: 45000 },
-  { month: "Feb", sales: 210000, profit: 61000, quickSales: 52000 },
-  { month: "Mar", sales: 195000, profit: 58000, quickSales: 48000 },
-  { month: "Apr", sales: 240000, profit: 72000, quickSales: 85000 },
-  { month: "May", sales: 225000, profit: 68000, quickSales: 72000 },
-  { month: "Jun", sales: 285000, profit: 85000, quickSales: 110000 },
-];
+interface ReportStats {
+  totalRevenue: number;
+  totalProfit: number;
+  totalOrders: number;
+  totalItemsSold: number;
+  avgOrderValue: number;
+  couponUsage: number;
+  productsSold: number;
+  totalCustomers: number;
+  totalProducts: number;
+  newCustomersThisMonth: number;
+}
 
-const categorySales = [
-  { name: "Sarees", value: 40 },
-  { name: "Lehengas", value: 20 },
-  { name: "Kurtis", value: 12 },
-  { name: "Dupattas", value: 8 },
-  { name: "Quick Bill", value: 20 },
-];
-
-const COLORS = ["#8B5CF6", "#EC4899", "#F59E0B", "#10B981", "#6366F1"];
+interface MonthlySales {
+  month: string;
+  sales: number;
+  profit: number;
+  quickSales: number;
+}
 
 export default function ReportsPage() {
-  const [dateRange, setDateRange] = useState("month");
+  const [stats, setStats] = useState<ReportStats | null>(null);
+  const [monthlySales, setMonthlySales] = useState<MonthlySales[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const stats = [
-    { label: "Total Revenue", value: formatCurrency(1340000), change: "+12.5%", icon: IndianRupee, bgClass: "bg-violet-50", iconClass: "text-violet-500" },
-    { label: "Total Profit", value: formatCurrency(396000), change: "+15.2%", icon: TrendingUp, bgClass: "bg-emerald-50", iconClass: "text-emerald-500" },
-    { label: "Total Orders", value: "847", change: "+8.3%", icon: ShoppingBag, bgClass: "bg-pink-50", iconClass: "text-pink-500" },
-    { label: "Quick Bill Sales", value: formatCurrency(412000), change: "+22.5%", icon: TrendingUp, bgClass: "bg-indigo-50", iconClass: "text-indigo-500" },
-    { label: "Avg Order Value", value: formatCurrency(1582), change: "+5.1%", icon: IndianRupee, bgClass: "bg-amber-50", iconClass: "text-amber-500" },
-  ];
+  useEffect(() => {
+    fetchReports();
+  }, []);
+
+  const fetchReports = async () => {
+    try {
+      const res = await fetch("/api/reports");
+      if (res.ok) {
+        const data = await res.json();
+        setStats(data.stats);
+        setMonthlySales(data.monthlySales || []);
+      }
+    } catch (err) {
+      console.error("Failed to fetch reports:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleExport = () => {
+    if (!stats) return;
+    const csv = [
+      "Metric,Value",
+      `Total Revenue,${stats.totalRevenue}`,
+      `Total Profit,${stats.totalProfit}`,
+      `Total Orders,${stats.totalOrders}`,
+      `Avg Order Value,${stats.avgOrderValue}`,
+      `Products Sold,${stats.productsSold}`,
+      `Coupons Used,${stats.couponUsage}`,
+      `Total Customers,${stats.totalCustomers}`,
+      `New Customers (Month),${stats.newCustomersThisMonth}`,
+    ].join("\n");
+
+    const blob = new Blob([csv], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `vibhashi-report-${new Date().toISOString().split("T")[0]}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success("Report exported");
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="w-8 h-8 animate-spin text-violet-500" />
+      </div>
+    );
+  }
+
+  const statCards = stats ? [
+    { label: "Total Revenue", value: formatCurrency(stats.totalRevenue), icon: IndianRupee, bgClass: "bg-violet-50", iconClass: "text-violet-500", change: null },
+    { label: "Total Profit", value: formatCurrency(stats.totalProfit), icon: TrendingUp, bgClass: "bg-emerald-50", iconClass: "text-emerald-500", change: null },
+    { label: "Total Orders", value: stats.totalOrders.toString(), icon: ShoppingBag, bgClass: "bg-pink-50", iconClass: "text-pink-500", change: null },
+    { label: "Quick Bill Sales", value: formatCurrency(0), icon: BarChart3, bgClass: "bg-indigo-50", iconClass: "text-indigo-500", change: null },
+    { label: "Avg Order Value", value: formatCurrency(stats.avgOrderValue), icon: IndianRupee, bgClass: "bg-amber-50", iconClass: "text-amber-500", change: null },
+  ] : [];
 
   return (
     <motion.div
@@ -79,27 +124,18 @@ export default function ReportsPage() {
             Reports
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Analytics and business insights
+            Analytics and business insights from real data
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <select value={dateRange} onChange={(e) => setDateRange(e.target.value)}
-            className="h-9 rounded-xl border border-gray-200 dark:border-border bg-white dark:bg-card px-3 text-sm">
-            <option value="week">This Week</option>
-            <option value="month">This Month</option>
-            <option value="quarter">This Quarter</option>
-            <option value="year">This Year</option>
-          </select>
-          <Button variant="outline" className="rounded-xl" onClick={() => toast.success("Report exported")}>
-            <Download className="w-4 h-4 mr-2" />
-            Export
-          </Button>
-        </div>
+        <Button variant="outline" className="rounded-xl" onClick={handleExport}>
+          <Download className="w-4 h-4 mr-2" />
+          Export CSV
+        </Button>
       </div>
 
       {/* Stats Grid */}
       <div className="grid gap-4 grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
-        {stats.map((stat) => {
+        {statCards.map((stat) => {
           const Icon = stat.icon;
           return (
             <Card key={stat.label} className="border-0 shadow-lg shadow-black/5 rounded-2xl">
@@ -113,134 +149,94 @@ export default function ReportsPage() {
                     <Icon className={`w-5 h-5 ${stat.iconClass}`} />
                   </div>
                 </div>
-                <div className="flex items-center gap-1 mt-3 text-xs text-emerald-600">
-                  <ArrowUpRight className="w-3 h-3" />
-                  <span>{stat.change} vs last period</span>
-                </div>
               </CardContent>
             </Card>
           );
         })}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Monthly Sales Chart */}
-        <Card className="border-0 shadow-lg shadow-black/5 rounded-2xl">
-          <CardHeader>
-            <CardTitle className="text-sm font-medium">Monthly Sales & Profit</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="h-[300px]">
-              <ResponsiveContainer width="100%" height="100%">                <BarChart data={monthlySales}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" className="dark:opacity-20" />
-                  <XAxis dataKey="month" axisLine={false} tickLine={false} />
-                  <YAxis axisLine={false} tickLine={false} />
-                  <Tooltip
-                    contentStyle={{ borderRadius: "12px", border: "none", boxShadow: "0 4px 20px rgba(0,0,0,0.1)" }}
-                  />
-                  <Bar dataKey="sales" fill="#8B5CF6" radius={[6, 6, 0, 0]} name="Inventory Sales" />
-                  <Bar dataKey="quickSales" fill="#6366F1" radius={[6, 6, 0, 0]} name="Quick Bill Sales" />
-                  <Bar dataKey="profit" fill="#10B981" radius={[6, 6, 0, 0]} name="Profit" />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Category Distribution */}
-        <Card className="border-0 shadow-lg shadow-black/5 rounded-2xl">
-          <CardHeader>
-            <CardTitle className="text-sm font-medium">Sales by Category</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="h-[300px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={categorySales}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={60}
-                    outerRadius={100}
-                    paddingAngle={5}
-                    dataKey="value"
-                  >
-                    {categorySales.map((_, index) => (
-                      <Cell key={index} fill={COLORS[index % COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    contentStyle={{ borderRadius: "12px", border: "none", boxShadow: "0 4px 20px rgba(0,0,0,0.1)" }}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-              <div className="flex justify-center gap-4 mt-4">
-                {categorySales.map((item, index) => (
-                  <div key={item.name} className="flex items-center gap-1.5">
-                    <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: COLORS[index] }} />
-                    <span className="text-xs text-muted-foreground">{item.name}</span>
-                  </div>
-                ))}
+      {/* Monthly Sales Chart */}
+      {monthlySales.length > 0 && (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Card className="border-0 shadow-lg shadow-black/5 rounded-2xl">
+            <CardHeader>
+              <CardTitle className="text-sm font-medium">Monthly Sales & Profit</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="h-[300px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={monthlySales}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" className="dark:opacity-20" />
+                    <XAxis dataKey="month" axisLine={false} tickLine={false} />
+                    <YAxis axisLine={false} tickLine={false} />
+                    <Tooltip contentStyle={{ borderRadius: "12px", border: "none", boxShadow: "0 4px 20px rgba(0,0,0,0.1)" }} />
+                    <Bar dataKey="sales" fill="#8B5CF6" radius={[6, 6, 0, 0]} name="Sales" />
+                    <Bar dataKey="profit" fill="#10B981" radius={[6, 6, 0, 0]} name="Profit" />
+                  </BarChart>
+                </ResponsiveContainer>
               </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+            </CardContent>
+          </Card>
 
-      {/* Summary Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="border-0 shadow-lg shadow-black/5 rounded-2xl hover:shadow-xl transition-all cursor-pointer">
-          <CardContent className="p-5 flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-violet-50 dark:bg-violet-500/10 flex items-center justify-center">
-              <Users className="w-6 h-6 text-violet-500" />
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">New Customers</p>
-              <p className="text-xl font-bold">48</p>
-              <p className="text-[10px] text-emerald-600">+18% this month</p>
-            </div>
-          </CardContent>
-        </Card>
+          {/* Summary Cards */}
+          <div className="grid gap-4 grid-cols-2 content-start">
+            <Card className="border-0 shadow-lg shadow-black/5 rounded-2xl">
+              <CardContent className="p-5 flex items-center gap-4">
+                <div className="w-12 h-12 rounded-xl bg-violet-50 dark:bg-violet-500/10 flex items-center justify-center">
+                  <Users className="w-6 h-6 text-violet-500" />
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">New Customers</p>
+                  <p className="text-xl font-bold">{stats?.newCustomersThisMonth || 0}</p>
+                </div>
+              </CardContent>
+            </Card>
 
-        <Card className="border-0 shadow-lg shadow-black/5 rounded-2xl hover:shadow-xl transition-all cursor-pointer">
-          <CardContent className="p-5 flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-pink-50 dark:bg-pink-500/10 flex items-center justify-center">
-              <Ticket className="w-6 h-6 text-pink-500" />
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Coupons Used</p>
-              <p className="text-xl font-bold">34</p>
-              <p className="text-[10px] text-emerald-600">+8% this month</p>
-            </div>
-          </CardContent>
-        </Card>
+            <Card className="border-0 shadow-lg shadow-black/5 rounded-2xl">
+              <CardContent className="p-5 flex items-center gap-4">
+                <div className="w-12 h-12 rounded-xl bg-pink-50 dark:bg-pink-500/10 flex items-center justify-center">
+                  <Ticket className="w-6 h-6 text-pink-500" />
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">Coupons Used</p>
+                  <p className="text-xl font-bold">{stats?.couponUsage || 0}</p>
+                </div>
+              </CardContent>
+            </Card>
 
-        <Card className="border-0 shadow-lg shadow-black/5 rounded-2xl hover:shadow-xl transition-all cursor-pointer">
-          <CardContent className="p-5 flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-amber-50 dark:bg-amber-500/10 flex items-center justify-center">
-              <Package className="w-6 h-6 text-amber-500" />
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Products Sold</p>
-              <p className="text-xl font-bold">1,247</p>
-              <p className="text-[10px] text-emerald-600">+12% this month</p>
-            </div>
-          </CardContent>
-        </Card>
+            <Card className="border-0 shadow-lg shadow-black/5 rounded-2xl">
+              <CardContent className="p-5 flex items-center gap-4">
+                <div className="w-12 h-12 rounded-xl bg-amber-50 dark:bg-amber-500/10 flex items-center justify-center">
+                  <Package className="w-6 h-6 text-amber-500" />
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">Products Sold</p>
+                  <p className="text-xl font-bold">{stats?.productsSold || 0}</p>
+                </div>
+              </CardContent>
+            </Card>
 
-        <Card className="border-0 shadow-lg shadow-black/5 rounded-2xl hover:shadow-xl transition-all cursor-pointer">
-          <CardContent className="p-5 flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 flex items-center justify-center">
-              <FileText className="w-6 h-6 text-emerald-500" />
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Avg Invoice Value</p>
-              <p className="text-xl font-bold">{formatCurrency(1582)}</p>
-              <p className="text-[10px] text-emerald-600">+5% this month</p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+            <Card className="border-0 shadow-lg shadow-black/5 rounded-2xl">
+              <CardContent className="p-5 flex items-center gap-4">
+                <div className="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 flex items-center justify-center">
+                  <FileText className="w-6 h-6 text-emerald-500" />
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">Avg Invoice</p>
+                  <p className="text-xl font-bold">{formatCurrency(stats?.avgOrderValue || 0)}</p>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      )}
+
+      {!stats && (
+        <div className="text-center py-16">
+          <BarChart3 className="w-16 h-16 mx-auto mb-4 text-gray-200 dark:text-muted-foreground/30" />
+          <p className="text-sm text-muted-foreground">No report data available yet</p>
+        </div>
+      )}
     </motion.div>
   );
 }

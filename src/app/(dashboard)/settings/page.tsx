@@ -21,41 +21,38 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import {
-  Settings,
   Store,
   Image,
-  FileText,
   Receipt,
   Bell,
-  Printer,
   Save,
   Upload,
-  IndianRupee,
   Users,
   UserPlus,
-  Shield,
   ShieldCheck,
-  ShieldOff,
-  Trash2,
-  CheckCircle2,
   XCircle,
-  Key,
+  CheckCircle2,
+  Trash2,
+  Loader2,
 } from "lucide-react";
 
 export default function SettingsPage() {
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
   const [business, setBusiness] = useState({
     businessName: "Vibhashi Boutique",
-    address: "123, Fashion Street, Boutique Lane, Mumbai - 400001",
-    phone: "+91 98765 43210",
-    email: "info@vibhashi.com",
-    gstNumber: "27ABCDE1234F1Z5",
+    address: "",
+    phone: "",
+    email: "",
+    gstNumber: "",
     logoUrl: "",
   });
 
   const [invoiceSettings, setInvoiceSettings] = useState({
     invoicePrefix: "INV",
-    invoiceNextNumber: 4,
-    taxRate: 18,
+    invoiceNextNumber: 1,
+    taxRate: 0,
     currency: "₹",
     enableGst: true,
     enableCoupons: true,
@@ -63,15 +60,81 @@ export default function SettingsPage() {
     lowStockThreshold: 10,
   });
 
+  useEffect(() => {
+    fetchSettings();
+    fetchUsers();
+  }, []);
+
+  const fetchSettings = async () => {
+    try {
+      const res = await fetch("/api/settings");
+      if (res.ok) {
+        const data = await res.json();
+        const s = data.settings;
+        if (s) {
+          setBusiness({
+            businessName: s.businessName || "Vibhashi Boutique",
+            address: s.address || "",
+            phone: s.phone || "",
+            email: s.email || "",
+            gstNumber: s.gstNumber || "",
+            logoUrl: s.logoUrl || "",
+          });
+          setInvoiceSettings({
+            invoicePrefix: s.invoicePrefix || "INV",
+            invoiceNextNumber: s.invoiceNextNumber || 1,
+            taxRate: s.taxRate || 0,
+            currency: s.currency || "₹",
+            enableGst: s.enableGst ?? true,
+            enableCoupons: s.enableCoupons ?? true,
+            thermalPrinterEnabled: s.thermalPrinterEnabled || false,
+            lowStockThreshold: s.lowStockThreshold || 10,
+          });
+        }
+      }
+    } catch (err) {
+      console.error("Failed to load settings:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const res = await fetch("/api/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...business,
+          ...invoiceSettings,
+        }),
+      });
+      if (res.ok) {
+        toast.success("Settings saved successfully!");
+      } else {
+        toast.error("Failed to save settings");
+      }
+    } catch {
+      toast.error("Something went wrong");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleLogoUpload = () => {
+    const url = prompt("Enter image URL for your logo:");
+    if (url) {
+      setBusiness({ ...business, logoUrl: url });
+      toast.success("Logo URL added");
+    }
+  };
+
   // Users Management
   const [users, setUsers] = useState<any[]>([]);
   const [usersLoading, setUsersLoading] = useState(true);
   const [showAddUser, setShowAddUser] = useState(false);
   const [newUser, setNewUser] = useState({ name: "", email: "", role: "staff" });
-
-  useEffect(() => {
-    fetchUsers();
-  }, []);
 
   const fetchUsers = async () => {
     try {
@@ -137,9 +200,13 @@ export default function SettingsPage() {
     } catch {}
   };
 
-  const handleSave = () => {
-    toast.success("Settings saved successfully!");
-  };
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="w-8 h-8 animate-spin text-violet-500" />
+      </div>
+    );
+  }
 
   return (
     <motion.div
@@ -156,40 +223,33 @@ export default function SettingsPage() {
             Configure your boutique settings
           </p>
         </div>
-        <Button onClick={handleSave} className="rounded-xl bg-gradient-to-r from-violet-500 to-pink-500 hover:from-violet-600 hover:to-pink-600 text-white shadow-lg shadow-violet-200 dark:shadow-violet-900/30">
-          <Save className="w-4 h-4 mr-2" />
-          Save Changes
+        <Button onClick={handleSave} disabled={saving} className="rounded-xl bg-gradient-to-r from-violet-500 to-pink-500 hover:from-violet-600 hover:to-pink-600 text-white shadow-lg shadow-violet-200 dark:shadow-violet-900/30">
+          {saving ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Saving...</> : <><Save className="w-4 h-4 mr-2" /> Save Changes</>}
         </Button>
       </div>
 
       <Tabs defaultValue="business" className="space-y-6">
         <TabsList className="rounded-xl bg-white dark:bg-card border border-gray-100 dark:border-border p-1">
-          <TabsTrigger value="business" className="rounded-lg data-[state=active]:bg-violet-50 dark:data-[state=active]:bg-violet-500/20 data-[state=active]:text-violet-700 dark:data-[state=active]:text-violet-300">
-            <Store className="w-4 h-4 mr-2" />
-            Business
+          <TabsTrigger value="business" className="rounded-lg data-[state=active]:bg-violet-50 dark:data-[state=active]:bg-violet-500/20">
+            <Store className="w-4 h-4 mr-2" /> Business
           </TabsTrigger>
-          <TabsTrigger value="invoice" className="rounded-lg data-[state=active]:bg-violet-50 dark:data-[state=active]:bg-violet-500/20 data-[state=active]:text-violet-700 dark:data-[state=active]:text-violet-300">
-            <Receipt className="w-4 h-4 mr-2" />
-            Invoice
+          <TabsTrigger value="invoice" className="rounded-lg data-[state=active]:bg-violet-50 dark:data-[state=active]:bg-violet-500/20">
+            <Receipt className="w-4 h-4 mr-2" /> Invoice
           </TabsTrigger>
-          <TabsTrigger value="notifications" className="rounded-lg data-[state=active]:bg-violet-50 dark:data-[state=active]:bg-violet-500/20 data-[state=active]:text-violet-700 dark:data-[state=active]:text-violet-300">
-            <Bell className="w-4 h-4 mr-2" />
-            Alerts
+          <TabsTrigger value="notifications" className="rounded-lg data-[state=active]:bg-violet-50 dark:data-[state=active]:bg-violet-500/20">
+            <Bell className="w-4 h-4 mr-2" /> Alerts
           </TabsTrigger>
-          <TabsTrigger value="users" className="rounded-lg data-[state=active]:bg-violet-50 dark:data-[state=active]:bg-violet-500/20 data-[state=active]:text-violet-700 dark:data-[state=active]:text-violet-300">
-            <Users className="w-4 h-4 mr-2" />
-            Team
+          <TabsTrigger value="users" className="rounded-lg data-[state=active]:bg-violet-50 dark:data-[state=active]:bg-violet-500/20">
+            <Users className="w-4 h-4 mr-2" /> Team
           </TabsTrigger>
         </TabsList>
 
-        {/* Business Details */}
         <TabsContent value="business">
           <Card className="border-0 shadow-lg shadow-black/5 rounded-2xl">
             <CardHeader>
               <CardTitle className="text-lg font-semibold">Business Details</CardTitle>
             </CardHeader>
             <CardContent className="space-y-6">
-              {/* Logo Upload */}
               <div className="flex items-center gap-6">
                 <div className="w-24 h-24 rounded-2xl bg-gradient-to-br from-violet-100 to-pink-100 dark:from-violet-500/20 dark:to-pink-500/20 flex items-center justify-center border-2 border-dashed border-gray-300 dark:border-border">
                   {business.logoUrl ? (
@@ -202,12 +262,12 @@ export default function SettingsPage() {
                   )}
                 </div>
                 <div>
-                  <Button variant="outline" className="rounded-xl">
+                  <Button variant="outline" className="rounded-xl" onClick={handleLogoUpload}>
                     <Upload className="w-4 h-4 mr-2" />
                     Upload Logo
                   </Button>
                   <p className="text-xs text-muted-foreground mt-2">
-                    Recommended: 512x512px, PNG or JPG
+                    Paste an image URL or use a public hosting service
                   </p>
                 </div>
               </div>
@@ -248,7 +308,6 @@ export default function SettingsPage() {
           </Card>
         </TabsContent>
 
-        {/* Invoice Settings */}
         <TabsContent value="invoice">
           <Card className="border-0 shadow-lg shadow-black/5 rounded-2xl">
             <CardHeader>
@@ -293,7 +352,6 @@ export default function SettingsPage() {
                   <Switch checked={invoiceSettings.enableGst}
                     onCheckedChange={(checked) => setInvoiceSettings({ ...invoiceSettings, enableGst: checked })} />
                 </div>
-
                 <div className="flex items-center justify-between">
                   <div>
                     <Label className="text-sm font-medium">Enable Coupons</Label>
@@ -302,7 +360,6 @@ export default function SettingsPage() {
                   <Switch checked={invoiceSettings.enableCoupons}
                     onCheckedChange={(checked) => setInvoiceSettings({ ...invoiceSettings, enableCoupons: checked })} />
                 </div>
-
                 <div className="flex items-center justify-between">
                   <div>
                     <Label className="text-sm font-medium">Thermal Printer Support</Label>
@@ -316,7 +373,6 @@ export default function SettingsPage() {
           </Card>
         </TabsContent>
 
-        {/* Alerts */}
         <TabsContent value="notifications">
           <Card className="border-0 shadow-lg shadow-black/5 rounded-2xl">
             <CardHeader>
@@ -336,7 +392,6 @@ export default function SettingsPage() {
           </Card>
         </TabsContent>
 
-        {/* Team / Users */}
         <TabsContent value="users">
           <Card className="border-0 shadow-lg shadow-black/5 rounded-2xl">
             <CardHeader className="flex flex-row items-center justify-between">
@@ -349,8 +404,7 @@ export default function SettingsPage() {
               <Dialog open={showAddUser} onOpenChange={setShowAddUser}>
                 <DialogTrigger>
                   <button className="inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-violet-500 to-pink-500 hover:from-violet-600 hover:to-pink-600 text-white px-4 py-2 text-sm font-medium shadow-lg shadow-violet-200/30 transition-all duration-200">
-                    <UserPlus className="w-4 h-4 mr-2" />
-                    Add Member
+                    <UserPlus className="w-4 h-4 mr-2" /> Add Member
                   </button>
                 </DialogTrigger>
                 <DialogContent className="sm:max-w-md">
@@ -361,26 +415,8 @@ export default function SettingsPage() {
                     </DialogDescription>
                   </DialogHeader>
                   <div className="space-y-4 py-4">
-                    <div className="space-y-2">
-                      <Label>Name</Label>
-                      <Input
-                        placeholder="Enter name"
-                        value={newUser.name}
-                        onChange={(e) => setNewUser({ ...newUser, name: e.target.value })}
-                        className="rounded-xl"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Email</Label>
-                      <Input
-                        type="email"
-                        placeholder="Enter email"
-                        value={newUser.email}
-                        onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
-                        className="rounded-xl"
-                        required
-                      />
-                    </div>
+                    <div><Label>Name</Label><Input placeholder="Enter name" value={newUser.name} onChange={(e) => setNewUser({ ...newUser, name: e.target.value })} className="rounded-xl" /></div>
+                    <div><Label>Email</Label><Input type="email" placeholder="Enter email" value={newUser.email} onChange={(e) => setNewUser({ ...newUser, email: e.target.value })} className="rounded-xl" required /></div>
                     <div className="rounded-xl bg-violet-50 dark:bg-violet-500/10 border border-violet-200 dark:border-violet-500/20 p-3">
                       <p className="text-xs text-violet-700 dark:text-violet-300 flex items-center gap-1.5">
                         <svg className="w-3.5 h-3.5 flex-shrink-0" viewBox="0 0 24 24" fill="none">
@@ -391,25 +427,19 @@ export default function SettingsPage() {
                         This member will sign in with <strong>Google</strong> using this email. No password needed.
                       </p>
                     </div>
-                    <div className="space-y-2">
+                    <div>
                       <Label>Role</Label>
-                      <select
-                        value={newUser.role}
-                        onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}
-                        className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-foreground focus:border-ring focus:ring-3 focus:ring-ring/50 outline-none"
-                      >
+                      <select value={newUser.role} onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}
+                        className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm outline-none">
                         <option value="staff">Staff</option>
                         <option value="admin">Admin</option>
                       </select>
                     </div>
                   </div>
                   <DialogFooter>
-                    <Button variant="outline" onClick={() => setShowAddUser(false)} className="rounded-xl">
-                      Cancel
-                    </Button>
-                    <Button onClick={handleAddUser} className="rounded-xl bg-gradient-to-r from-violet-500 to-pink-500 hover:from-violet-600 hover:to-pink-600 text-white">
-                      <UserPlus className="w-4 h-4 mr-2" />
-                      Add User
+                    <Button variant="outline" onClick={() => setShowAddUser(false)} className="rounded-xl">Cancel</Button>
+                    <Button onClick={handleAddUser} className="rounded-xl bg-gradient-to-r from-violet-500 to-pink-500 text-white">
+                      <UserPlus className="w-4 h-4 mr-2" /> Add User
                     </Button>
                   </DialogFooter>
                 </DialogContent>
@@ -417,11 +447,7 @@ export default function SettingsPage() {
             </CardHeader>
             <CardContent>
               {usersLoading ? (
-                <div className="space-y-3">
-                  {[...Array(3)].map((_, i) => (
-                    <div key={i} className="h-16 rounded-xl bg-muted/30 animate-pulse" />
-                  ))}
-                </div>
+                <div className="space-y-3">{[...Array(3)].map((_, i) => (<div key={i} className="h-16 rounded-xl bg-muted/30 animate-pulse" />))}</div>
               ) : users.length === 0 ? (
                 <div className="text-center py-12 text-muted-foreground">
                   <Users className="w-12 h-12 mx-auto mb-3 text-muted-foreground/30" />
@@ -431,13 +457,8 @@ export default function SettingsPage() {
               ) : (
                 <div className="space-y-3">
                   {users.map((user: any, index: number) => (
-                    <motion.div
-                      key={user.id}
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: index * 0.05 }}
-                      className="flex items-center justify-between p-4 rounded-xl bg-gray-50 dark:bg-muted/50 hover:bg-gray-100 dark:hover:bg-accent transition-all group"
-                    >
+                    <motion.div key={user.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * 0.05 }}
+                      className="flex items-center justify-between p-4 rounded-xl bg-gray-50 dark:bg-muted/50 hover:bg-gray-100 dark:hover:bg-accent transition-all group">
                       <div className="flex items-center gap-4">
                         <div className="w-10 h-10 rounded-full bg-gradient-to-br from-violet-100 to-pink-100 dark:from-violet-500/20 dark:to-pink-500/20 flex items-center justify-center text-sm font-semibold text-violet-600 dark:text-violet-300">
                           {user.name?.[0]?.toUpperCase() || user.email[0].toUpperCase()}
@@ -446,46 +467,21 @@ export default function SettingsPage() {
                           <div className="flex items-center gap-2">
                             <p className="text-sm font-medium">{user.name || "Unnamed"}</p>
                             {user.role === "admin" ? (
-                              <Badge variant="secondary" className="text-[10px] px-1.5 bg-violet-100 dark:bg-violet-500/20 text-violet-600 dark:text-violet-300">
-                                <ShieldCheck className="w-3 h-3 mr-0.5" />
-                                Admin
+                              <Badge variant="secondary" className="text-[10px] bg-violet-100 dark:bg-violet-500/20 text-violet-600 dark:text-violet-300">
+                                <ShieldCheck className="w-3 h-3 mr-0.5" /> Admin
                               </Badge>
-                            ) : (
-                              <Badge variant="ghost" className="text-[10px] px-1.5">
-                                Staff
-                              </Badge>
-                            )}
-                            {!user.isActive && (
-                              <Badge variant="destructive" className="text-[10px] px-1.5">
-                                Inactive
-                              </Badge>
-                            )}
+                            ) : (<Badge variant="ghost" className="text-[10px]">Staff</Badge>)}
+                            {!user.isActive && (<Badge variant="destructive" className="text-[10px]">Inactive</Badge>)}
                           </div>
                           <p className="text-xs text-muted-foreground">{user.email}</p>
                         </div>
                       </div>
                       <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleToggleActive(user)}
-                          className="rounded-xl text-xs h-8"
-                          title={user.isActive ? "Deactivate" : "Activate"}
-                        >
-                          {user.isActive ? (
-                            <><XCircle className="w-3.5 h-3.5 mr-1 text-amber-500" />Deactivate</>
-                          ) : (
-                            <><CheckCircle2 className="w-3.5 h-3.5 mr-1 text-emerald-500" />Activate</>
-                          )}
+                        <Button variant="ghost" size="sm" onClick={() => handleToggleActive(user)} className="rounded-xl text-xs h-8">
+                          {user.isActive ? <><XCircle className="w-3.5 h-3.5 mr-1 text-amber-500" />Deactivate</> : <><CheckCircle2 className="w-3.5 h-3.5 mr-1 text-emerald-500" />Activate</>}
                         </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleDeleteUser(user)}
-                          className="rounded-xl text-xs h-8 text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10"
-                        >
-                          <Trash2 className="w-3.5 h-3.5 mr-1" />
-                          Delete
+                        <Button variant="ghost" size="sm" onClick={() => handleDeleteUser(user)} className="rounded-xl text-xs h-8 text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10">
+                          <Trash2 className="w-3.5 h-3.5 mr-1" /> Delete
                         </Button>
                       </div>
                     </motion.div>

@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
@@ -14,65 +14,100 @@ import {
   Package,
   Plus,
   AlertTriangle,
-  ArrowUpDown,
-  History,
   IndianRupee,
   Search,
   ShoppingCart,
+  Loader2,
 } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
 
-interface InventoryItem {
+interface Product {
   id: string;
-  productName: string;
+  name: string;
   stockQuantity: number;
   lowStockLevel: number;
   purchasePrice: number;
   sellingPrice: number;
-  category: string;
+  category: { name: string } | null;
 }
 
-const DEMO_INVENTORY: InventoryItem[] = [
-  { id: "1", productName: "Banarasi Silk Saree", stockQuantity: 15, lowStockLevel: 5, purchasePrice: 3200, sellingPrice: 4500, category: "Sarees" },
-  { id: "2", productName: "Kanjivaram Silk Saree", stockQuantity: 3, lowStockLevel: 5, purchasePrice: 6000, sellingPrice: 8500, category: "Sarees" },
-  { id: "3", productName: "Cotton Printed Saree", stockQuantity: 30, lowStockLevel: 10, purchasePrice: 800, sellingPrice: 1200, category: "Sarees" },
-  { id: "4", productName: "Georgette Saree", stockQuantity: 20, lowStockLevel: 8, purchasePrice: 1500, sellingPrice: 2500, category: "Sarees" },
-  { id: "5", productName: "Silk Dupatta", stockQuantity: 25, lowStockLevel: 10, purchasePrice: 1000, sellingPrice: 1800, category: "Dupattas" },
-];
-
 export default function InventoryPage() {
-  const [inventory, setInventory] = useState<InventoryItem[]>(DEMO_INVENTORY);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [showPurchaseDialog, setShowPurchaseDialog] = useState(false);
-  const [showAdjustmentDialog, setShowAdjustmentDialog] = useState(false);
-  const [selectedProduct, setSelectedProduct] = useState<InventoryItem | null>(null);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [purchaseForm, setPurchaseForm] = useState({ quantity: 1, unitPrice: 0, supplier: "" });
-  const [adjustmentForm, setAdjustmentForm] = useState({ quantity: 0, type: "purchase", notes: "" });
+  const [purchasing, setPurchasing] = useState(false);
 
-  const filteredInventory = inventory.filter((item) =>
-    item.productName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    item.category.toLowerCase().includes(searchQuery.toLowerCase())
+  useEffect(() => {
+    fetchInventory();
+  }, []);
+
+  const fetchInventory = async () => {
+    try {
+      const res = await fetch("/api/products?all=true");
+      if (res.ok) {
+        const data = await res.json();
+        setProducts(data.products || []);
+      }
+    } catch (err) {
+      console.error("Failed to fetch inventory:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const filteredInventory = products.filter((item) =>
+    item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    (item.category?.name || "").toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const lowStockItems = inventory.filter((item) => item.stockQuantity <= item.lowStockLevel);
+  const lowStockItems = products.filter((item) => item.stockQuantity <= item.lowStockLevel);
 
-  const openPurchase = (product: InventoryItem) => {
+  const openPurchase = (product: Product) => {
     setSelectedProduct(product);
     setPurchaseForm({ quantity: 1, unitPrice: product.purchasePrice, supplier: "" });
     setShowPurchaseDialog(true);
   };
 
-  const handlePurchase = () => {
+  const handlePurchase = async () => {
     if (!selectedProduct) return;
-    const totalCost = purchaseForm.quantity * purchaseForm.unitPrice;
-    setInventory(inventory.map((item) =>
-      item.id === selectedProduct.id
-        ? { ...item, stockQuantity: item.stockQuantity + purchaseForm.quantity }
-        : item
-    ));
-    toast.success(`Purchased ${purchaseForm.quantity} units. Total: ${formatCurrency(totalCost)}`);
-    setShowPurchaseDialog(false);
+    setPurchasing(true);
+    try {
+      const res = await fetch("/api/inventory", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          productId: selectedProduct.id,
+          quantity: purchaseForm.quantity,
+          unitPrice: purchaseForm.unitPrice,
+          supplier: purchaseForm.supplier,
+          notes: `Purchased ${purchaseForm.quantity} units`,
+        }),
+      });
+      if (res.ok) {
+        toast.success(`Purchased ${purchaseForm.quantity} units`);
+        setShowPurchaseDialog(false);
+        fetchInventory();
+      } else {
+        const err = await res.json();
+        toast.error(err.error || "Failed to purchase");
+      }
+    } catch {
+      toast.error("Something went wrong");
+    } finally {
+      setPurchasing(false);
+    }
   };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="w-8 h-8 animate-spin text-violet-500" />
+      </div>
+    );
+  }
 
   return (
     <motion.div
@@ -103,7 +138,7 @@ export default function InventoryPage() {
               <div className="flex flex-wrap gap-2 mt-1">
                 {lowStockItems.map((item) => (
                   <Badge key={item.id} variant="outline" className="text-xs bg-white dark:bg-card">
-                    {item.productName}: {item.stockQuantity} left
+                    {item.name}: {item.stockQuantity} left
                   </Badge>
                 ))}
               </div>
@@ -127,67 +162,74 @@ export default function InventoryPage() {
         </CardContent>
       </Card>
 
-      {/* Inventory List */}
-      <div className="space-y-3">
-        {filteredInventory.map((item) => (
-          <motion.div key={item.id}>
-            <Card className="border-0 shadow-lg shadow-black/5 rounded-2xl">
-              <CardContent className="p-5">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-4">
-                    <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
-                      item.stockQuantity <= item.lowStockLevel
-                        ? "bg-red-50 dark:bg-red-500/10"
-                        : "bg-emerald-50 dark:bg-emerald-500/10"
-                    }`}>
-                      <Package className={`w-6 h-6 ${
+      {products.length === 0 ? (
+        <div className="text-center py-16">
+          <Package className="w-16 h-16 mx-auto mb-4 text-gray-200 dark:text-muted-foreground/30" />
+          <p className="text-sm text-muted-foreground">No inventory items</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {filteredInventory.map((item) => (
+            <motion.div key={item.id}>
+              <Card className="border-0 shadow-lg shadow-black/5 rounded-2xl">
+                <CardContent className="p-5">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-4">
+                      <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
                         item.stockQuantity <= item.lowStockLevel
-                        ? "text-red-500 dark:text-red-400"
-                        : "text-emerald-500 dark:text-emerald-400"
-                      }`} />
-                    </div>
-                    <div>
-                      <h3 className="font-semibold">{item.productName}</h3>
-                      <Badge variant="secondary" className="text-[10px] mt-1">
-                        {item.category}
-                      </Badge>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-6">
-                    <div className="text-center">
-                      <p className={`text-lg font-bold ${
-                        item.stockQuantity <= item.lowStockLevel                        ? "text-red-500 dark:text-red-400"
-                      : "text-emerald-600 dark:text-emerald-400"
+                          ? "bg-red-50 dark:bg-red-500/10"
+                          : "bg-emerald-50 dark:bg-emerald-500/10"
                       }`}>
-                        {item.stockQuantity}
-                      </p>
-                      <p className="text-[10px] text-muted-foreground">In Stock</p>
+                        <Package className={`w-6 h-6 ${
+                          item.stockQuantity <= item.lowStockLevel
+                          ? "text-red-500 dark:text-red-400"
+                          : "text-emerald-500 dark:text-emerald-400"
+                        }`} />
+                      </div>
+                      <div>
+                        <h3 className="font-semibold">{item.name}</h3>
+                        {item.category && (
+                          <Badge variant="secondary" className="text-[10px] mt-1">
+                            {item.category.name}
+                          </Badge>
+                        )}
+                      </div>
                     </div>
-                    <div className="text-right">
-                      <p className="text-sm font-medium">{formatCurrency(item.sellingPrice)}</p>
-                      <p className="text-[10px] text-muted-foreground">Selling Price</p>
-                    </div>
-                    <div className="flex gap-1">
+
+                    <div className="flex items-center gap-6">
+                      <div className="text-center">
+                        <p className={`text-lg font-bold ${
+                          item.stockQuantity <= item.lowStockLevel
+                          ? "text-red-500 dark:text-red-400"
+                          : "text-emerald-600 dark:text-emerald-400"
+                        }`}>
+                          {item.stockQuantity}
+                        </p>
+                        <p className="text-[10px] text-muted-foreground">In Stock</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-sm font-medium">{formatCurrency(item.sellingPrice)}</p>
+                        <p className="text-[10px] text-muted-foreground">Selling Price</p>
+                      </div>
                       <Button variant="outline" size="sm" onClick={() => openPurchase(item)} className="rounded-lg text-xs">
                         <ShoppingCart className="w-3.5 h-3.5 mr-1" />
                         Purchase
                       </Button>
                     </div>
                   </div>
-                </div>
-              </CardContent>
-            </Card>
-          </motion.div>
-        ))}
-      </div>
+                </CardContent>
+              </Card>
+            </motion.div>
+          ))}
+        </div>
+      )}
 
       {/* Purchase Dialog */}
       <Dialog open={showPurchaseDialog} onOpenChange={setShowPurchaseDialog}>
         <DialogContent className="sm:max-w-sm rounded-2xl">
           <DialogHeader>
             <DialogTitle className="text-xl font-bold">
-              Purchase Stock - {selectedProduct?.productName}
+              Purchase Stock - {selectedProduct?.name}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
@@ -219,8 +261,8 @@ export default function InventoryPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowPurchaseDialog(false)} className="rounded-xl">Cancel</Button>
-            <Button onClick={handlePurchase} className="rounded-xl bg-gradient-to-r from-violet-500 to-pink-500 text-white">
-              Complete Purchase
+            <Button onClick={handlePurchase} disabled={purchasing} className="rounded-xl bg-gradient-to-r from-violet-500 to-pink-500 text-white">
+              {purchasing ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Purchasing...</> : "Complete Purchase"}
             </Button>
           </DialogFooter>
         </DialogContent>

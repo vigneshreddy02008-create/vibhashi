@@ -1,66 +1,66 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
-import { Ticket, Plus, Percent, IndianRupee, Calendar, Clock, Image } from "lucide-react";
+import { Ticket, Plus, Percent, IndianRupee, Calendar, Loader2 } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
 
 interface Coupon {
   id: string;
   name: string;
   code: string;
-  imageUrl: string;
+  imageUrl: string | null;
   discountType: "fixed" | "percentage";
   discountValue: number;
   minPurchase: number;
   validFrom: string;
   validUntil: string;
   isActive: boolean;
-  termsConditions: string;
-  usageCount: number;
+  termsConditions: string | null;
+  currentUses: number;
 }
 
-const DEMO_COUPONS: Coupon[] = [
-  {
-    id: "1", name: "₹500 OFF", code: "SAVE500", imageUrl: "",
-    discountType: "fixed", discountValue: 500, minPurchase: 5000,
-    validFrom: "2026-07-01", validUntil: "2026-07-31", isActive: true,
-    termsConditions: "Valid on minimum purchase of ₹5000. Cannot be combined with other offers.", usageCount: 12,
-  },
-  {
-    id: "2", name: "₹1000 OFF", code: "SAVE1000", imageUrl: "",
-    discountType: "fixed", discountValue: 1000, minPurchase: 10000,
-    validFrom: "2026-07-01", validUntil: "2026-07-31", isActive: true,
-    termsConditions: "Valid on minimum purchase of ₹10000. Cannot be combined with other offers.", usageCount: 8,
-  },
-  {
-    id: "3", name: "10% Discount", code: "PERCENT10", imageUrl: "",
-    discountType: "percentage", discountValue: 10, minPurchase: 3000,
-    validFrom: "2026-07-01", validUntil: "2026-07-31", isActive: false,
-    termsConditions: "10% off on minimum purchase of ₹3000.", usageCount: 5,
-  },
-];
-
 export default function CouponsPage() {
-  const [coupons, setCoupons] = useState<Coupon[]>(DEMO_COUPONS);
+  const [coupons, setCoupons] = useState<Coupon[]>([]);
+  const [loading, setLoading] = useState(true);
   const [showDialog, setShowDialog] = useState(false);
   const [editingCoupon, setEditingCoupon] = useState<Coupon | null>(null);
-  const [form, setForm] = useState<Partial<Coupon>>({});
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState<Record<string, any>>({});
+
+  useEffect(() => {
+    fetchCoupons();
+  }, []);
+
+  const fetchCoupons = async () => {
+    try {
+      const res = await fetch("/api/coupons");
+      if (res.ok) {
+        const data = await res.json();
+        setCoupons(data.coupons || []);
+      }
+    } catch (err) {
+      console.error("Failed to fetch coupons:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const openNewDialog = () => {
     setEditingCoupon(null);
     setForm({
       name: "", code: "", imageUrl: "", discountType: "fixed", discountValue: 0,
-      minPurchase: 0, validFrom: new Date().toISOString().split("T")[0],
+      minPurchase: 0, maxUses: 0,
+      validFrom: new Date().toISOString().split("T")[0],
       validUntil: "", isActive: true, termsConditions: "",
     });
     setShowDialog(true);
@@ -68,38 +68,86 @@ export default function CouponsPage() {
 
   const openEditDialog = (coupon: Coupon) => {
     setEditingCoupon(coupon);
-    setForm({ ...coupon });
+    setForm({
+      ...coupon,
+      validFrom: coupon.validFrom?.split("T")[0] || "",
+      validUntil: coupon.validUntil?.split("T")[0] || "",
+    });
     setShowDialog(true);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!form.name || !form.code || form.discountValue === undefined) {
       toast.error("Name, code, and discount value are required");
       return;
     }
-    if (editingCoupon) {
-      setCoupons(coupons.map((c) => c.id === editingCoupon.id ? { ...c, ...form } as Coupon : c));
-      toast.success("Coupon updated");
-    } else {
-      const newCoupon: Coupon = {
-        ...form as Coupon,
-        id: crypto.randomUUID(),
-        usageCount: 0,
-      };
-      setCoupons([...coupons, newCoupon]);
-      toast.success("Coupon created");
+    setSaving(true);
+    try {
+      if (editingCoupon) {
+        const res = await fetch("/api/coupons", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: editingCoupon.id, ...form }),
+        });
+        if (res.ok) {
+          toast.success("Coupon updated");
+          setShowDialog(false);
+          fetchCoupons();
+        } else {
+          const err = await res.json();
+          toast.error(err.error || "Failed to update");
+        }
+      } else {
+        const res = await fetch("/api/coupons", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(form),
+        });
+        if (res.ok) {
+          toast.success("Coupon created");
+          setShowDialog(false);
+          fetchCoupons();
+        } else {
+          const err = await res.json();
+          toast.error(err.error || "Failed to create");
+        }
+      }
+    } catch {
+      toast.error("Something went wrong");
+    } finally {
+      setSaving(false);
     }
-    setShowDialog(false);
   };
 
-  const toggleActive = (id: string) => {
-    setCoupons(coupons.map((c) => c.id === id ? { ...c, isActive: !c.isActive } : c));
+  const toggleActive = async (coupon: Coupon) => {
+    try {
+      await fetch("/api/coupons", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: coupon.id, isActive: !coupon.isActive }),
+      });
+      fetchCoupons();
+    } catch {}
   };
 
-  const handleDelete = (id: string) => {
-    setCoupons(coupons.filter((c) => c.id !== id));
-    toast.success("Coupon deleted");
+  const handleDelete = async (id: string) => {
+    if (!confirm("Are you sure you want to delete this coupon?")) return;
+    try {
+      const res = await fetch(`/api/coupons?id=${id}`, { method: "DELETE" });
+      if (res.ok) {
+        toast.success("Coupon deleted");
+        fetchCoupons();
+      }
+    } catch {}
   };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="w-8 h-8 animate-spin text-violet-500" />
+      </div>
+    );
+  }
 
   return (
     <motion.div
@@ -122,89 +170,93 @@ export default function CouponsPage() {
         </Button>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {coupons.map((coupon) => (
-          <motion.div
-            key={coupon.id}
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            whileHover={{ y: -2 }}
-          >
-            <Card className={`border-0 shadow-lg shadow-black/5 rounded-2xl overflow-hidden transition-all duration-300 ${
-              !coupon.isActive ? "opacity-60" : ""
-            }`}>
-              <div className={`h-2 ${
-                coupon.discountType === "fixed"
-                  ? "bg-gradient-to-r from-emerald-500 to-teal-500"
-                  : "bg-gradient-to-r from-violet-500 to-pink-500"
-              }`} />
-              <CardContent className="p-5">
-                <div className="flex items-start justify-between mb-3">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2">
-                      <h3 className="font-bold text-lg">{coupon.name}</h3>
-                      <Badge variant={coupon.isActive ? "default" : "secondary"}>
-                        {coupon.isActive ? "Active" : "Inactive"}
-                      </Badge>
+      {coupons.length === 0 ? (
+        <div className="text-center py-16">
+          <Ticket className="w-16 h-16 mx-auto mb-4 text-gray-200 dark:text-muted-foreground/30" />
+          <p className="text-sm text-muted-foreground">No coupons yet</p>
+          <Button onClick={openNewDialog} variant="outline" className="mt-4 rounded-xl">
+            <Plus className="w-4 h-4 mr-2" />
+            Create your first coupon
+          </Button>
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {coupons.map((coupon) => (
+            <motion.div
+              key={coupon.id}
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              whileHover={{ y: -2 }}
+            >
+              <Card className={`border-0 shadow-lg shadow-black/5 rounded-2xl overflow-hidden transition-all duration-300 ${
+                !coupon.isActive ? "opacity-60" : ""
+              }`}>
+                <div className={`h-2 ${
+                  coupon.discountType === "fixed"
+                    ? "bg-gradient-to-r from-emerald-500 to-teal-500"
+                    : "bg-gradient-to-r from-violet-500 to-pink-500"
+                }`} />
+                <CardContent className="p-5">
+                  <div className="flex items-start justify-between mb-3">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-bold text-lg">{coupon.name}</h3>
+                        <Badge variant={coupon.isActive ? "default" : "secondary"}>
+                          {coupon.isActive ? "Active" : "Inactive"}
+                        </Badge>
+                      </div>
+                      <p className="text-sm text-muted-foreground font-mono mt-1">
+                        Code: <span className="font-bold text-violet-600 dark:text-violet-400">{coupon.code}</span>
+                      </p>
                     </div>
-                    <p className="text-sm text-muted-foreground font-mono mt-1">
-                      Code:                <span className="font-bold text-violet-600 dark:text-violet-400">{coupon.code}</span>
-                    </p>
+                    <Switch checked={coupon.isActive} onCheckedChange={() => toggleActive(coupon)} />
                   </div>
-                  <Switch
-                    checked={coupon.isActive}
-                    onCheckedChange={() => toggleActive(coupon.id)}
-                  />
-                </div>
 
-                <div className="space-y-2 text-sm">
-                  <div className="flex items-center gap-2">
-                    {coupon.discountType === "fixed" ? (
+                  <div className="space-y-2 text-sm">
+                    <div className="flex items-center gap-2">
+                      {coupon.discountType === "fixed" ? (
+                        <IndianRupee className="w-4 h-4 text-muted-foreground" />
+                      ) : (
+                        <Percent className="w-4 h-4 text-muted-foreground" />
+                      )}
+                      <span>
+                        {coupon.discountType === "fixed"
+                          ? formatCurrency(coupon.discountValue) + " OFF"
+                          : `${coupon.discountValue}% OFF`}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
                       <IndianRupee className="w-4 h-4 text-muted-foreground" />
-                    ) : (
-                      <Percent className="w-4 h-4 text-muted-foreground" />
-                    )}
-                    <span>
-                      {coupon.discountType === "fixed"
-                        ? formatCurrency(coupon.discountValue) + " OFF"
-                        : `${coupon.discountValue}% OFF`}
+                      <span>Min. purchase: {formatCurrency(coupon.minPurchase)}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Calendar className="w-4 h-4 text-muted-foreground" />
+                      <span>Valid until: {new Date(coupon.validUntil).toLocaleDateString("en-IN")}</span>
+                    </div>
+                  </div>
+
+                  {coupon.termsConditions && (
+                    <>
+                      <Separator className="my-3" />
+                      <p className="text-xs text-muted-foreground">{coupon.termsConditions}</p>
+                    </>
+                  )}
+
+                  <div className="flex items-center justify-between mt-4 pt-3 border-t border-gray-100 dark:border-border">
+                    <span className="text-xs text-muted-foreground">
+                      Used {coupon.currentUses} times
                     </span>
+                    <div className="flex gap-1">
+                      <Button variant="ghost" size="sm" onClick={() => openEditDialog(coupon)} className="h-7 text-xs rounded-lg">Edit</Button>
+                      <Button variant="ghost" size="sm" onClick={() => handleDelete(coupon.id)} className="h-7 text-xs rounded-lg text-red-400 hover:text-red-600">Delete</Button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <IndianRupee className="w-4 h-4 text-muted-foreground" />
-                    <span>Min. purchase: {formatCurrency(coupon.minPurchase)}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Calendar className="w-4 h-4 text-muted-foreground" />
-                    <span>Valid until: {new Date(coupon.validUntil).toLocaleDateString("en-IN")}</span>
-                  </div>
-                </div>
-
-                {coupon.termsConditions && (
-                  <>
-                    <Separator className="my-3" />
-                    <p className="text-xs text-muted-foreground">{coupon.termsConditions}</p>
-                  </>
-                )}
-
-                <div className="flex items-center justify-between mt-4 pt-3 border-t border-gray-100 dark:border-border">
-                  <span className="text-xs text-muted-foreground">
-                    Used {coupon.usageCount} times
-                  </span>
-                  <div className="flex gap-1">
-                    <Button variant="ghost" size="sm" onClick={() => openEditDialog(coupon)} className="h-7 text-xs rounded-lg">
-                      Edit
-                    </Button>
-                    <Button variant="ghost" size="sm" onClick={() => handleDelete(coupon.id)} className="h-7 text-xs rounded-lg text-red-400 hover:text-red-600">
-                      Delete
-                    </Button>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </motion.div>
-        ))}
-      </div>
+                </CardContent>
+              </Card>
+            </motion.div>
+          ))}
+        </div>
+      )}
 
       <Dialog open={showDialog} onOpenChange={setShowDialog}>
         <DialogContent className="sm:max-w-lg rounded-2xl max-h-[90vh] overflow-y-auto">
@@ -226,8 +278,8 @@ export default function CouponsPage() {
             </div>
             <div>
               <Label>Discount Type</Label>
-              <select value={form.discountType || "fixed"} onChange={(e) => setForm({ ...form, discountType: e.target.value as "fixed" | "percentage" })}
-                className="w-full h-10 rounded-xl border border-gray-200 dark:border-border bg-white dark:bg-card px-3 mt-1">
+              <select value={form.discountType || "fixed"} onChange={(e) => setForm({ ...form, discountType: e.target.value })}
+                className="w-full h-10 rounded-xl border border-border bg-background px-3 mt-1 text-sm text-foreground focus:border-ring focus:ring-3 focus:ring-ring/50 outline-none">
                 <option value="fixed">Fixed Amount (₹)</option>
                 <option value="percentage">Percentage (%)</option>
               </select>
@@ -243,9 +295,9 @@ export default function CouponsPage() {
                 className="rounded-xl mt-1" />
             </div>
             <div>
-              <Label>Coupon Image</Label>
-              <Input type="text" value={form.imageUrl || ""} onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
-                placeholder="Image URL" className="rounded-xl mt-1" />
+              <Label>Max Uses (0 = unlimited)</Label>
+              <Input type="number" value={form.maxUses || 0} onChange={(e) => setForm({ ...form, maxUses: Number(e.target.value) })}
+                className="rounded-xl mt-1" />
             </div>
             <div>
               <Label>Valid From</Label>
@@ -269,8 +321,8 @@ export default function CouponsPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowDialog(false)} className="rounded-xl">Cancel</Button>
-            <Button onClick={handleSave} className="rounded-xl bg-gradient-to-r from-violet-500 to-pink-500 hover:from-violet-600 hover:to-pink-600 text-white">
-              {editingCoupon ? "Update" : "Create Coupon"}
+            <Button onClick={handleSave} disabled={saving} className="rounded-xl bg-gradient-to-r from-violet-500 to-pink-500 hover:from-violet-600 hover:to-pink-600 text-white">
+              {saving ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Saving...</> : (editingCoupon ? "Update" : "Create Coupon")}
             </Button>
           </DialogFooter>
         </DialogContent>

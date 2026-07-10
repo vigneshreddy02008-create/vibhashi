@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,6 +18,7 @@ import {
   ShoppingBag,
   Clock,
   TrendingUp,
+  Loader2,
 } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
 
@@ -25,48 +26,79 @@ interface Customer {
   id: string;
   name: string;
   phone: string;
-  email: string;
+  email: string | null;
   totalSpent: number;
   visitCount: number;
-  lastVisitAt: string;
+  lastVisitAt: string | null;
+  createdAt: string;
 }
 
-const DEMO_CUSTOMERS: Customer[] = [
-  { id: "1", name: "Priya Sharma", phone: "9876543210", email: "priya@email.com", totalSpent: 45000, visitCount: 12, lastVisitAt: "2026-07-05" },
-  { id: "2", name: "Anjali Patel", phone: "9876543211", email: "anjali@email.com", totalSpent: 28000, visitCount: 8, lastVisitAt: "2026-07-03" },
-  { id: "3", name: "Ritu Singh", phone: "9876543212", email: "ritu@email.com", totalSpent: 12500, visitCount: 3, lastVisitAt: "2026-06-28" },
-];
-
 export default function CustomersPage() {
-  const [customers, setCustomers] = useState<Customer[]>(DEMO_CUSTOMERS);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [showDialog, setShowDialog] = useState(false);
   const [form, setForm] = useState({ name: "", phone: "", email: "" });
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    fetchCustomers();
+  }, []);
+
+  const fetchCustomers = async () => {
+    try {
+      const res = await fetch("/api/customers");
+      if (res.ok) {
+        const data = await res.json();
+        setCustomers(data.customers || []);
+      }
+    } catch (err) {
+      console.error("Failed to fetch customers:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const filteredCustomers = customers.filter((c) =>
     c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     c.phone.includes(searchQuery)
   );
 
-  const handleAddCustomer = () => {
+  const handleAddCustomer = async () => {
     if (!form.name || !form.phone) {
       toast.error("Name and phone are required");
       return;
     }
-    const newCustomer: Customer = {
-      id: crypto.randomUUID(),
-      name: form.name,
-      phone: form.phone,
-      email: form.email,
-      totalSpent: 0,
-      visitCount: 0,
-      lastVisitAt: new Date().toISOString().split("T")[0],
-    };
-    setCustomers([...customers, newCustomer]);
-    setShowDialog(false);
-    setForm({ name: "", phone: "", email: "" });
-    toast.success("Customer added");
+    setSaving(true);
+    try {
+      const res = await fetch("/api/customers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: form.name, phone: form.phone }),
+      });
+      if (res.ok) {
+        toast.success("Customer added");
+        setShowDialog(false);
+        setForm({ name: "", phone: "", email: "" });
+        fetchCustomers();
+      } else {
+        const err = await res.json();
+        toast.error(err.error || "Failed to add customer");
+      }
+    } catch {
+      toast.error("Something went wrong");
+    } finally {
+      setSaving(false);
+    }
   };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="w-8 h-8 animate-spin text-violet-500" />
+      </div>
+    );
+  }
 
   return (
     <motion.div
@@ -103,52 +135,67 @@ export default function CustomersPage() {
         </CardContent>
       </Card>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {filteredCustomers.map((customer) => (
-          <motion.div
-            key={customer.id}
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            whileHover={{ y: -2 }}
-          >
-            <Card className="border-0 shadow-lg shadow-black/5 rounded-2xl hover:shadow-xl transition-all duration-300">
-              <div className="h-2 bg-gradient-to-r from-pink-500 to-violet-500 rounded-t-2xl" />
-              <CardContent className="p-5">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-violet-100 to-pink-100 dark:from-violet-500/20 dark:to-pink-500/20 flex items-center justify-center text-lg font-bold text-violet-600 dark:text-violet-300">
-                    {customer.name[0]}
-                  </div>
-                  <div>
-                    <h3 className="font-semibold">{customer.name}</h3>
-                    <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                      <Phone className="w-3 h-3" />
-                      {customer.phone}
+      {customers.length === 0 ? (
+        <div className="text-center py-16">
+          <Users className="w-16 h-16 mx-auto mb-4 text-gray-200 dark:text-muted-foreground/30" />
+          <p className="text-sm text-muted-foreground">No customers yet</p>
+          <Button onClick={() => setShowDialog(true)} variant="outline" className="mt-4 rounded-xl">
+            <Plus className="w-4 h-4 mr-2" />
+            Add your first customer
+          </Button>
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {filteredCustomers.map((customer) => (
+            <motion.div
+              key={customer.id}
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              whileHover={{ y: -2 }}
+            >
+              <Card className="border-0 shadow-lg shadow-black/5 rounded-2xl hover:shadow-xl transition-all duration-300">
+                <div className="h-2 bg-gradient-to-r from-pink-500 to-violet-500 rounded-t-2xl" />
+                <CardContent className="p-5">
+                  <div className="flex items-center gap-3 mb-4">
+                    <div className="w-12 h-12 rounded-full bg-gradient-to-br from-violet-100 to-pink-100 dark:from-violet-500/20 dark:to-pink-500/20 flex items-center justify-center text-lg font-bold text-violet-600 dark:text-violet-300">
+                      {customer.name[0]}
+                    </div>
+                    <div>
+                      <h3 className="font-semibold">{customer.name}</h3>
+                      <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                        <Phone className="w-3 h-3" />
+                        {customer.phone}
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                <div className="grid grid-cols-3 gap-3 text-center">
-                  <div className="p-2 rounded-lg bg-violet-50 dark:bg-violet-500/10">
-                    <IndianRupee className="w-4 h-4 mx-auto text-violet-500" />
-                    <p className="text-xs font-medium mt-1">{formatCurrency(customer.totalSpent)}</p>
-                    <p className="text-[10px] text-muted-foreground">Total</p>
+                  <div className="grid grid-cols-3 gap-3 text-center">
+                    <div className="p-2 rounded-lg bg-violet-50 dark:bg-violet-500/10">
+                      <IndianRupee className="w-4 h-4 mx-auto text-violet-500" />
+                      <p className="text-xs font-medium mt-1">{formatCurrency(customer.totalSpent)}</p>
+                      <p className="text-[10px] text-muted-foreground">Total</p>
+                    </div>
+                    <div className="p-2 rounded-lg bg-pink-50 dark:bg-pink-500/10">
+                      <ShoppingBag className="w-4 h-4 mx-auto text-pink-500" />
+                      <p className="text-xs font-medium mt-1">{customer.visitCount}</p>
+                      <p className="text-[10px] text-muted-foreground">Visits</p>
+                    </div>
+                    <div className="p-2 rounded-lg bg-amber-50 dark:bg-amber-500/10">
+                      <Clock className="w-4 h-4 mx-auto text-amber-500" />
+                      <p className="text-xs font-medium mt-1">
+                        {customer.lastVisitAt
+                          ? new Date(customer.lastVisitAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short" })
+                          : "Never"}
+                      </p>
+                      <p className="text-[10px] text-muted-foreground">Last</p>
+                    </div>
                   </div>
-                  <div className="p-2 rounded-lg bg-pink-50 dark:bg-pink-500/10">
-                    <ShoppingBag className="w-4 h-4 mx-auto text-pink-500" />
-                    <p className="text-xs font-medium mt-1">{customer.visitCount}</p>
-                    <p className="text-[10px] text-muted-foreground">Visits</p>
-                  </div>
-                  <div className="p-2 rounded-lg bg-amber-50 dark:bg-amber-500/10">
-                    <Clock className="w-4 h-4 mx-auto text-amber-500" />
-                    <p className="text-xs font-medium mt-1">{customer.lastVisitAt}</p>
-                    <p className="text-[10px] text-muted-foreground">Last</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </motion.div>
-        ))}
-      </div>
+                </CardContent>
+              </Card>
+            </motion.div>
+          ))}
+        </div>
+      )}
 
       <Dialog open={showDialog} onOpenChange={setShowDialog}>
         <DialogContent className="sm:max-w-sm rounded-2xl">
@@ -171,7 +218,9 @@ export default function CustomersPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowDialog(false)} className="rounded-xl">Cancel</Button>
-            <Button onClick={handleAddCustomer} className="rounded-xl bg-gradient-to-r from-violet-500 to-pink-500 text-white">Add</Button>
+            <Button onClick={handleAddCustomer} disabled={saving} className="rounded-xl bg-gradient-to-r from-violet-500 to-pink-500 text-white">
+              {saving ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Saving...</> : "Add Customer"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

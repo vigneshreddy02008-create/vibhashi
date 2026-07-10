@@ -90,25 +90,24 @@ export default function Dashboard() {
     fetchDashboard();
   }, []);
 
-  // Fallback data for demo
   const dashboardData: DashboardData = data || {
-    todaySales: 12500,
-    monthlySales: 285000,
-    totalCustomers: 156,
-    totalProducts: 89,
-    totalProfit: 89250,
-    couponUsage: 34,
+    todaySales: 0,
+    monthlySales: 0,
+    totalCustomers: 0,
+    totalProducts: 0,
+    totalProfit: 0,
+    couponUsage: 0,
     recentInvoices: [],
     lowStockProducts: [],
     bestSellingProducts: [],
     salesLast7Days: [
-      { date: "Mon", sales: 12000 },
-      { date: "Tue", sales: 18000 },
-      { date: "Wed", sales: 14000 },
-      { date: "Thu", sales: 22000 },
-      { date: "Fri", sales: 16000 },
-      { date: "Sat", sales: 28000 },
-      { date: "Sun", sales: 20000 },
+      { date: "Mon", sales: 0 },
+      { date: "Tue", sales: 0 },
+      { date: "Wed", sales: 0 },
+      { date: "Thu", sales: 0 },
+      { date: "Fri", sales: 0 },
+      { date: "Sat", sales: 0 },
+      { date: "Sun", sales: 0 },
     ],
   };
 
