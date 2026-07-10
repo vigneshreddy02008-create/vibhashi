@@ -12,17 +12,15 @@ export async function GET() {
   }
 
   // Test 1: Try pg Pool direct connection
-  try {
-    const pool = new Pool({
-      connectionString: databaseUrl,
-      ssl: { rejectUnauthorized: false },
-      connectionTimeoutMillis: 5000,
-    });
+  const pool = new Pool({
+    connectionString: databaseUrl,
+    ssl: { rejectUnauthorized: false },
+    connectionTimeoutMillis: 5000,
+  });
 
+  try {
     const result = await pool.query("SELECT 1 as connected");
     const dbVersion = await pool.query("SELECT version()");
-
-    await pool.end();
 
     return NextResponse.json({
       status: "ok",
@@ -51,5 +49,7 @@ export async function GET() {
       },
       { status: 500 }
     );
+  } finally {
+    await pool.end();
   }
 }
