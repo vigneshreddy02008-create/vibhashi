@@ -89,35 +89,53 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Update customer total spent and visit count
+    // Update customer total spent and visit count (upsert in case customer was created locally)
     if (data.customerId) {
-      await prisma.customer.update({
-        where: { id: data.customerId },
-        data: {
-          totalSpent: { increment: data.grandTotal || 0 },
-          visitCount: { increment: 1 },
-          lastVisitAt: new Date(),
-        },
-      });
+      try {
+        await prisma.customer.upsert({
+          where: { id: data.customerId },
+          update: {
+            totalSpent: { increment: data.grandTotal || 0 },
+            visitCount: { increment: 1 },
+            lastVisitAt: new Date(),
+          },
+          create: {
+            id: data.customerId,
+            name: data.customerName || "Walk-in Customer",
+            phone: data.customerPhone || "0000000000",
+            totalSpent: data.grandTotal || 0,
+            visitCount: 1,
+            lastVisitAt: new Date(),
+          },
+        });
+      } catch (err) {
+        // If customer upsert fails (e.g. duplicate phone), just log and continue
+        console.error("Customer upsert error:", err);
+      }
     }
 
     // Handle stock for inventory items and optionally save quick items
     for (const item of data.items || []) {
-      // For items that came from inventory, decrement stock
+      // For items that came from inventory, decrement stock (skip if product doesn't exist)
       if (item.productId) {
-        await prisma.product.update({
-          where: { id: item.productId },
-          data: { stockQuantity: { decrement: item.quantity || 1 } },
-        });
+        try {
+          await prisma.product.update({
+            where: { id: item.productId },
+            data: { stockQuantity: { decrement: item.quantity || 1 } },
+          });
 
-        await prisma.stockEntry.create({
-          data: {
-            productId: item.productId,
-            type: "sale",
-            quantity: -(item.quantity || 1),
-            notes: `Sold via invoice ${invoiceNumber}`,
-          },
-        });
+          await prisma.stockEntry.create({
+            data: {
+              productId: item.productId,
+              type: "sale",
+              quantity: -(item.quantity || 1),
+              notes: `Sold via invoice ${invoiceNumber}`,
+            },
+          });
+        } catch (err) {
+          // Product might not exist in DB (e.g. demo/test data), skip stock update
+          console.error("Product stock update skipped:", err);
+        }
       }
 
       // For quick-bill items with saveToInventory flag, create product

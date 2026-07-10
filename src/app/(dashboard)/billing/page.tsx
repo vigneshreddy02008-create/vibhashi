@@ -183,13 +183,23 @@ export default function BillingPage() {
   useEffect(() => {
     async function fetchData() {
       try {
-        const [prodRes, settingsRes] = await Promise.all([
+        const [prodRes, custRes, coupRes, settingsRes] = await Promise.all([
           fetch("/api/products?all=true"),
+          fetch("/api/customers"),
+          fetch("/api/coupons"),
           fetch("/api/settings"),
         ]);
         if (prodRes.ok) {
           const data = await prodRes.json();
           setProducts(data.products || data || []);
+        }
+        if (custRes.ok) {
+          const data = await custRes.json();
+          setCustomers(data.customers || []);
+        }
+        if (coupRes.ok) {
+          const data = await coupRes.json();
+          setCoupons(data.coupons || []);
         }
         if (settingsRes.ok) {
           const data = await settingsRes.json();
@@ -201,27 +211,6 @@ export default function BillingPage() {
         console.error("Failed to fetch data:", err);
       }
     }
-    // Demo data
-    setProducts([
-      { id: "1", name: "Banarasi Silk Saree", barcode: "BAR001", sellingPrice: 4500, stockQuantity: 15, fabric: "Silk", color: "Red", category: "Saree" },
-      { id: "2", name: "Kanjivaram Silk Saree", barcode: "BAR002", sellingPrice: 8500, stockQuantity: 8, fabric: "Silk", color: "Green", category: "Saree" },
-      { id: "3", name: "Cotton Printed Saree", barcode: "BAR003", sellingPrice: 1200, stockQuantity: 30, fabric: "Cotton", color: "Blue", category: "Saree" },
-      { id: "4", name: "Georgette Saree", barcode: "BAR004", sellingPrice: 2500, stockQuantity: 20, fabric: "Georgette", color: "Pink", category: "Saree" },
-      { id: "5", name: "Silk Dupatta", barcode: "BAR005", sellingPrice: 1800, stockQuantity: 25, fabric: "Silk", color: "Gold", category: "Dupatta" },
-      { id: "6", name: "Designer Lehenga", barcode: "BAR006", sellingPrice: 12000, stockQuantity: 5, fabric: "Silk", color: "Maroon", category: "Lehenga" },
-      { id: "7", name: "Cotton Kurti", barcode: "BAR007", sellingPrice: 899, stockQuantity: 40, fabric: "Cotton", color: "White", category: "Kurti" },
-      { id: "8", name: "Silk Blouse Piece", barcode: "BAR008", sellingPrice: 1500, stockQuantity: 35, fabric: "Silk", color: "Multicolor", category: "Blouse" },
-    ]);
-    setCustomers([
-      { id: "1", name: "Priya Sharma", phone: "9876543210" },
-      { id: "2", name: "Anjali Patel", phone: "9876543211" },
-      { id: "3", name: "Ritu Singh", phone: "9876543212" },
-    ]);
-    setCoupons([
-      { id: "1", name: "₹500 OFF", code: "SAVE500", imageUrl: null, discountType: "fixed", discountValue: 500, minPurchase: 5000, validUntil: "2026-07-31", termsConditions: "Minimum purchase ₹5000" },
-      { id: "2", name: "₹1000 OFF", code: "SAVE1000", imageUrl: null, discountType: "fixed", discountValue: 1000, minPurchase: 10000, validUntil: "2026-07-31", termsConditions: "Minimum purchase ₹10000" },
-      { id: "3", name: "10% OFF", code: "PERCENT10", imageUrl: null, discountType: "percentage", discountValue: 10, minPurchase: 3000, validUntil: "2026-07-31", termsConditions: "Minimum purchase ₹3000" },
-    ]);
     fetchData();
   }, []);
 
@@ -1283,11 +1272,29 @@ export default function BillingPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowCustomerDialog(false)} className="rounded-xl">Cancel</Button>
-            <Button onClick={() => {
+            <Button onClick={async () => {
               if (newCustomerName && newCustomerPhone) {
-                setSelectedCustomer({ id: crypto.randomUUID(), name: newCustomerName, phone: newCustomerPhone });
-                setNewCustomerName(""); setNewCustomerPhone(""); setShowCustomerDialog(false);
-                toast.success("Customer added");
+                try {
+                  const res = await fetch("/api/customers", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ name: newCustomerName, phone: newCustomerPhone }),
+                  });
+                  if (res.ok) {
+                    const data = await res.json();
+                    setSelectedCustomer(data.customer);
+                    setCustomers((prev) => {
+                      const exists = prev.find((c) => c.id === data.customer.id);
+                      return exists ? prev : [data.customer, ...prev];
+                    });
+                    setNewCustomerName(""); setNewCustomerPhone(""); setShowCustomerDialog(false);
+                    toast.success("Customer added");
+                  } else {
+                    toast.error("Failed to add customer");
+                  }
+                } catch {
+                  toast.error("Something went wrong");
+                }
               }
             }} className="rounded-xl bg-gradient-to-r from-violet-500 to-pink-500 text-white" disabled={!newCustomerName || !newCustomerPhone}>Add Customer</Button>
           </DialogFooter>
