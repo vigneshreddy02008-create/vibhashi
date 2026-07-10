@@ -12,10 +12,16 @@ export async function GET() {
     sixDaysAgo.setDate(sixDaysAgo.getDate() - 6);
     sixDaysAgo.setHours(0, 0, 0, 0);
 
+    // Fetch settings first for dynamic lowStockThreshold
+    const lowStockThreshold = (await prisma.businessSetting.findUnique({
+      where: { id: "default" },
+      select: { lowStockThreshold: true },
+    }))?.lowStockThreshold ?? 10;
+
     const [
-      settings,
       todayAgg,
       monthAgg,
+      monthCouponCount,
       totalCustomers,
       totalProducts,
       recentInvoices,
@@ -25,18 +31,16 @@ export async function GET() {
       last7DaysAgg,
       profitItems,
     ] = await Promise.all([
-      prisma.businessSetting.findUnique({ where: { id: "default" }, select: { lowStockThreshold: true } }),
-      // Use aggregate to get today's sales total instead of loading all rows
       prisma.invoice.aggregate({
         where: { createdAt: { gte: todayStart } },
         _sum: { grandTotal: true },
-        _count: { id: true },
       }),
-      // Use aggregate for month sales total
       prisma.invoice.aggregate({
         where: { createdAt: { gte: monthStart } },
         _sum: { grandTotal: true },
-        _count: { id: true },
+      }),
+      prisma.invoice.count({
+        where: { createdAt: { gte: monthStart }, couponDiscount: { gt: 0 } },
       }),
       prisma.customer.count(),
       prisma.product.count({ where: { isActive: true } }),
@@ -46,9 +50,8 @@ export async function GET() {
         select: { id: true, invoiceNumber: true, customerName: true, grandTotal: true, createdAt: true, paymentMethod: true },
       }),
       prisma.product.findMany({
-        where: { stockQuantity: { lte: 10 }, isActive: true }, // threshold refetched from settings below
+        where: { stockQuantity: { lte: lowStockThreshold }, isActive: true },
         select: { id: true, name: true, stockQuantity: true, lowStockLevel: true },
-        // Optimized: takes advantage of new index on stockQuantity
       }),
       prisma.invoiceItem.groupBy({
         by: ["productName"],
@@ -57,34 +60,18 @@ export async function GET() {
         take: 5,
       }),
       prisma.customer.count({ where: { createdAt: { gte: monthStart } } }),
-      // Fetch last 7 days data once for in-memory filtering (faster than 7 individual queries)
       prisma.invoice.findMany({
         where: { createdAt: { gte: sixDaysAgo } },
         select: { createdAt: true, grandTotal: true },
       }),
-      // Profit calculation: use aggregate for total price * quantity minus purchase price
       prisma.invoiceItem.findMany({
         where: { invoice: { createdAt: { gte: monthStart } } },
         select: { price: true, quantity: true, product: { select: { purchasePrice: true } } },
       }),
     ]);
 
-    const lowStockThreshold = settings?.lowStockThreshold ?? 10;
-    // Re-run low stock query with actual threshold if different from 10
-    const actualLowStock = lowStockThreshold !== 10
-      ? await prisma.product.findMany({
-          where: { stockQuantity: { lte: lowStockThreshold }, isActive: true },
-          select: { id: true, name: true, stockQuantity: true, lowStockLevel: true },
-        })
-      : lowStockProducts;
-
     const todaySales = todayAgg._sum.grandTotal || 0;
     const monthlySales = monthAgg._sum.grandTotal || 0;
-
-    // Count coupons from this month
-    const monthCouponCount = await prisma.invoice.count({
-      where: { createdAt: { gte: monthStart }, couponDiscount: { gt: 0 } },
-    });
 
     // Profit calculation
     let totalProfit = 0;
@@ -126,7 +113,7 @@ export async function GET() {
       couponUsage: monthCouponCount,
       newCustomersThisMonth,
       recentInvoices: recentInvoices.map((inv) => ({ ...inv, createdAt: inv.createdAt.toISOString() })),
-      lowStockProducts: actualLowStock,
+      lowStockProducts,
       bestSellingProducts,
       salesLast7Days,
     });
