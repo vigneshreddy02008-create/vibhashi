@@ -246,7 +246,7 @@ export default function LoginPage() {
                 <Input
                   id="email"
                   type="email"
-                  placeholder="admin@vibhashi.com"
+                  placeholder="Enter your email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
@@ -333,18 +333,7 @@ export default function LoginPage() {
             </p>
           </motion.div>
 
-          {/* Demo credentials hint */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 1 }}
-            className="mt-6 p-4 rounded-2xl bg-white/5 border border-white/5"
-          >
-            <p className="text-xs text-white/40 text-center">
-              <span className="text-white/60 font-medium">Demo:</span>{" "}
-              admin@vibhashi.com / admin123
-            </p>
-          </motion.div>
+
         </motion.div>
       </div>
     </div>
