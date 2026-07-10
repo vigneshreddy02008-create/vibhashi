@@ -116,7 +116,9 @@ model Product {
   invoiceItems      InvoiceItem[]
   stockEntries      StockEntry[]
   purchaseEntries   PurchaseEntry[]
-}
+
+  @@index([isActive])
+  @@index([categoryId])
 
 // ============ CUSTOMERS ============
 model Customer {

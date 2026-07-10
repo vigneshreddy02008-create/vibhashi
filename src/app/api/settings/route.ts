@@ -3,15 +3,12 @@ import { prisma } from "@/lib/db";
 
 export async function GET() {
   try {
-    let settings = await prisma.businessSetting.findUnique({
+    // Use upsert to avoid sequential findUnique+create (and eliminate race condition)
+    const settings = await prisma.businessSetting.upsert({
       where: { id: "default" },
+      update: {},
+      create: { id: "default" },
     });
-
-    if (!settings) {
-      settings = await prisma.businessSetting.create({
-        data: { id: "default" },
-      });
-    }
 
     const response = NextResponse.json({ settings });
     response.headers.set("Cache-Control", "public, s-maxage=60, stale-while-revalidate=120");

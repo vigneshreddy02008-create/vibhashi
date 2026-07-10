@@ -18,6 +18,8 @@ export async function GET() {
       totalProducts,
       newCustomersThisMonth,
       monthOrders,
+      totalOrders,
+      couponCount,
     ] = await Promise.all([
       // Total revenue for all time
       prisma.invoice.aggregate({ _sum: { grandTotal: true } }),
@@ -36,17 +38,15 @@ export async function GET() {
       prisma.customer.count({ where: { createdAt: { gte: monthStart } } }),
       // Orders this month
       prisma.invoice.count({ where: { createdAt: { gte: monthStart } } }),
+      // All-time orders (moved into Promise.all — was sequential before)
+      prisma.invoice.count(),
+      // Coupon usage count (moved into Promise.all — was sequential before)
+      prisma.invoice.count({ where: { couponDiscount: { gt: 0 } } }),
     ]);
 
     const totalRevenue = totalRevenueAgg._sum.grandTotal || 0;
     const totalItemsSold = yearItemsCount._sum.quantity || 0;
-    const totalOrders = await prisma.invoice.count(); // lightweight aggregate count
     const avgOrderValue = totalOrders > 0 ? totalRevenue / totalOrders : 0;
-
-    // Coupon usage - use count query
-    const couponCount = await prisma.invoice.count({
-      where: { couponDiscount: { gt: 0 } },
-    });
 
     // Build monthly sales from fetched year data (in-memory, 1 query only)
     const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
