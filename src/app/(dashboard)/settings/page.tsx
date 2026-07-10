@@ -67,7 +67,7 @@ export default function SettingsPage() {
   const [users, setUsers] = useState<any[]>([]);
   const [usersLoading, setUsersLoading] = useState(true);
   const [showAddUser, setShowAddUser] = useState(false);
-  const [newUser, setNewUser] = useState({ name: "", email: "", password: "", role: "staff" });
+  const [newUser, setNewUser] = useState({ name: "", email: "", role: "staff" });
 
   useEffect(() => {
     fetchUsers();
@@ -85,8 +85,8 @@ export default function SettingsPage() {
   };
 
   const handleAddUser = async () => {
-    if (!newUser.email || !newUser.password) {
-      toast.error("Email and password are required");
+    if (!newUser.email) {
+      toast.error("Email is required");
       return;
     }
     try {
@@ -98,7 +98,7 @@ export default function SettingsPage() {
       if (res.ok) {
         toast.success("User added successfully");
         setShowAddUser(false);
-        setNewUser({ name: "", email: "", password: "", role: "staff" });
+        setNewUser({ name: "", email: "", role: "staff" });
         fetchUsers();
       } else {
         const data = await res.json();
@@ -357,7 +357,7 @@ export default function SettingsPage() {
                   <DialogHeader>
                     <DialogTitle>Add Team Member</DialogTitle>
                     <DialogDescription>
-                      Create a new user account for your boutique staff.
+                      Add a team member. They will sign in using their Google account.
                     </DialogDescription>
                   </DialogHeader>
                   <div className="space-y-4 py-4">
@@ -381,16 +381,15 @@ export default function SettingsPage() {
                         required
                       />
                     </div>
-                    <div className="space-y-2">
-                      <Label>Password</Label>
-                      <Input
-                        type="password"
-                        placeholder="Set a temporary password"
-                        value={newUser.password}
-                        onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
-                        className="rounded-xl"
-                        required
-                      />
+                    <div className="rounded-xl bg-violet-50 dark:bg-violet-500/10 border border-violet-200 dark:border-violet-500/20 p-3">
+                      <p className="text-xs text-violet-700 dark:text-violet-300 flex items-center gap-1.5">
+                        <svg className="w-3.5 h-3.5 flex-shrink-0" viewBox="0 0 24 24" fill="none">
+                          <path d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22Z" stroke="currentColor" strokeWidth="2"/>
+                          <path d="M12 16V12" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+                          <path d="M12 8H12.01" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+                        </svg>
+                        This member will sign in with <strong>Google</strong> using this email. No password needed.
+                      </p>
                     </div>
                     <div className="space-y-2">
                       <Label>Role</Label>
