@@ -72,7 +72,7 @@ export const authOptions: NextAuthOptions = {
       // Only check on Google sign-in
       if (account?.provider === "google") {
         if (!user.email) {
-          return false;
+          return `/login?error=Could not retrieve email from your Google account.`;
         }
 
         // Check if user exists in our team and is active
