@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader2, Eye, EyeOff, Store, Sparkles, Shirt, Gem, Star } from "lucide-react";
+import { BrandLogo } from "@/components/brand-logo";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -126,24 +127,54 @@ export default function LoginPage() {
           className="text-center relative z-10"
         >
           {/* Logo */}
-          <motion.div
-            animate={{ scale: [1, 1.05, 1] }}
-            transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }}
-            className="inline-flex items-center justify-center w-24 h-24 rounded-3xl bg-gradient-to-br from-violet-500 via-purple-500 to-pink-500 shadow-2xl shadow-violet-500/30 mb-8"
-          >
-            <Store className="w-12 h-12 text-white" />
-          </motion.div>
-
-          <h1 className="text-5xl font-bold text-white mb-4 tracking-tight">
-            Vibhashi{" "}
-            <span className="bg-gradient-to-r from-violet-400 via-purple-400 to-pink-400 bg-clip-text text-transparent">
-              Boutique
-            </span>
-          </h1>
+          <div className="mb-8">
+            <BrandLogo size="lg" showTagline={true} />
+          </div>
           <p className="text-lg text-white/60 max-w-md mx-auto leading-relaxed">
             Premium boutique management platform. Elegantly manage your inventory,
             billing, customers, and growth — all in one place.
           </p>
+
+          {/* Feature Pills */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.6 }}
+            className="flex flex-wrap justify-center gap-3 mt-10"
+          >
+            {["Smart Billing", "Inventory", "Analytics", "Customers"].map((feature, i) => (
+              <motion.div
+                key={feature}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.8 + i * 0.1 }}
+                className="px-4 py-2 rounded-full bg-white/5 border border-white/10 text-sm text-white/70 hover:bg-white/10 hover:border-violet-500/30 transition-all duration-300"
+              >
+                {feature}
+              </motion.div>
+            ))}
+          </motion.div>
+
+          {/* Decorative Stats */}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 1.2 }}
+            className="grid grid-cols-3 gap-6 mt-16 max-w-sm mx-auto"
+          >
+            {[
+              { value: "99.9%", label: "Uptime" },
+              { value: "10x", label: "Faster" },
+              { value: "24/7", label: "Support" },
+            ].map((stat) => (
+              <div key={stat.label} className="text-center">
+                <p className="text-2xl font-bold bg-gradient-to-b from-white to-white/60 bg-clip-text text-transparent">
+                  {stat.value}
+                </p>
+                <p className="text-xs text-white/40 mt-1">{stat.label}</p>
+              </div>
+            ))}
+          </motion.div>
 
           {/* Feature Pills */}
           <motion.div
@@ -198,19 +229,9 @@ export default function LoginPage() {
         >
           {/* Mobile Brand Header */}
           <div className="lg:hidden text-center mb-10">
-            <motion.div
-              animate={{ scale: [1, 1.05, 1] }}
-              transition={{ repeat: Infinity, duration: 4, ease: "easeInOut" }}
-              className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-violet-500 to-pink-500 shadow-xl shadow-violet-500/30 mb-4"
-            >
-              <Store className="w-8 h-8 text-white" />
-            </motion.div>
-            <h1 className="text-2xl font-bold text-white">
-              Vibhashi{" "}
-              <span className="bg-gradient-to-r from-violet-400 to-pink-400 bg-clip-text text-transparent">
-                Boutique
-              </span>
-            </h1>
+            <div className="mb-4">
+              <BrandLogo size="sm" showTagline={false} />
+            </div>
             <p className="text-sm text-white/50 mt-1">Sign in to your account</p>
           </div>
 

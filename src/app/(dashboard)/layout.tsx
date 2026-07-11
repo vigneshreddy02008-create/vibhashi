@@ -30,6 +30,7 @@ import {
 import Link from "next/link";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { NoAccess } from "@/components/no-access";
+import { BrandLogo } from "@/components/brand-logo";
 import type { Permission } from "@/lib/permissions";
 
 const NAV_ITEMS: { href: string; label: string; icon: any; permission: Permission }[] = [
@@ -177,18 +178,8 @@ export default function DashboardLayout({
       >
         <div className="flex flex-col h-full">
           {/* Logo */}
-          <div className="p-5 border-b border-sidebar-border">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 to-pink-500 flex items-center justify-center shadow-lg shadow-violet-200/30 dark:shadow-violet-900/10">
-                <Store className="w-5 h-5 text-white" />
-              </div>
-              <div>
-                <h1 className="text-sm font-bold bg-gradient-to-r from-violet-600 to-pink-600 bg-clip-text text-transparent">
-                  Vibhashi
-                </h1>
-                <p className="text-[10px] text-sidebar-foreground/60">Boutique</p>
-              </div>
-            </div>
+          <div className="p-3 border-b border-sidebar-border flex justify-center">
+            <BrandLogo size="sm" showTagline={false} />
           </div>
 
           {/* Navigation */}

@@ -1,7 +1,8 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { ShieldOff, Lock, LogOut, Store, Mail, AlertTriangle } from "lucide-react";
+import { ShieldOff, Lock, LogOut, Mail, AlertTriangle } from "lucide-react";
+import { BrandLogo } from "@/components/brand-logo";
 import { signOut, useSession } from "next-auth/react";
 import { Button } from "@/components/ui/button";
 
@@ -68,14 +69,10 @@ export function NoAccess() {
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.15 }}
-              className="flex items-center justify-center gap-3 mb-8"
+              className="flex items-center justify-center mb-8"
             >
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 to-pink-500 flex items-center justify-center shadow-lg">
-                <Store className="w-5 h-5 text-white" />
-              </div>
-              <div>
-                <h2 className="text-sm font-bold text-white/90">Vibhashi</h2>
-                <p className="text-[10px] text-white/40">Boutique</p>
+              <div className="inline-block rounded-xl overflow-hidden">
+                <BrandLogo size="sm" showTagline={false} />
               </div>
             </motion.div>
 
