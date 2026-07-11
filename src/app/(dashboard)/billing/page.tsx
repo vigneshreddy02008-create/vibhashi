@@ -42,6 +42,7 @@ import {
 } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
 import { generatePDF } from "@/lib/invoice";
+import { BrandLogo } from "@/components/brand-logo";
 import { QRCodeSVG } from "qrcode.react";
 import { useFetch, mutate } from "@/lib/use-fetch";
 
@@ -1308,12 +1309,7 @@ export default function BillingPage() {
             <div id="invoice-receipt" className="bg-white rounded-2xl p-6 sm:p-8 shadow-inner border">
               {/* Header */}
               <div className="text-center border-b-2 border-violet-100 pb-6 mb-6">
-                {businessSettings?.logoUrl && (
-                  <img src={businessSettings.logoUrl} alt="Logo" className="w-16 h-16 mx-auto mb-3 object-contain rounded-xl" />
-                )}
-                <h2 className="text-2xl font-bold bg-gradient-to-r from-violet-600 to-pink-600 bg-clip-text text-transparent">
-                  {businessSettings?.businessName || "Vibhashi Boutique"}
-                </h2>
+                <BrandLogo size="sm" showTagline={false} color="#7C3AED" className="mx-auto mb-1" />
                 {businessSettings?.address && (
                   <p className="text-xs text-gray-500 mt-1 max-w-md mx-auto">{businessSettings.address}</p>
                 )}

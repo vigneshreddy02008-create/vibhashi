@@ -61,41 +61,85 @@ export function generatePDF(
   doc.setLineWidth(1.5);
   doc.line(margin, 10, pageWidth - margin, 10);
 
-  // Brand section
-  doc.setFontSize(22);
-  doc.setFont("helvetica", "bold");
-  doc.setTextColor(violet[0], violet[1], violet[2]);
-  doc.text(business.businessName || "Vibhashi Boutique", pageWidth / 2, 25, { align: "center" });
+  // Brand section — VIBHASHI Logo
+  const logoCenter = pageWidth / 2;
+  const logoVY = 24;
 
+  // Calculate total "VIBHASHI" width to center it
+  doc.setFontSize(18);
+  doc.setFont("helvetica", "bolditalic");
+  const vW = doc.getTextWidth("V");
+  doc.setFontSize(10);
+  doc.setFont("helvetica", "normal");
+  const ibhashi = "IBHASHI";
+  const fixedAdvance = 6;
+  const ibhashiTotalWidth = ibhashi.length * fixedAdvance;
+  const totalLogoWidth = vW + ibhashiTotalWidth;
+  const logoStartX = logoCenter - totalLogoWidth / 2;
+
+  // Large "V" (calligraphic style)
+  doc.setFontSize(18);
+  doc.setFont("helvetica", "bolditalic");
+  doc.setTextColor(violet[0], violet[1], violet[2]);
+  doc.text("V", logoStartX, logoVY);
+
+  // "IBHASHI" with fixed letter spacing
+  doc.setFontSize(10);
+  doc.setFont("helvetica", "normal");
+  let currentX = logoStartX + vW;
+  for (let i = 0; i < ibhashi.length; i++) {
+    doc.text(ibhashi[i], currentX, logoVY);
+    currentX += fixedAdvance;
+  }
+
+  // Tagline: GRACE IN EVERY DRAPE with thin lines
+  const taglineY = logoVY + 7;
+  const tagline = "GRACE IN EVERY DRAPE";
+  doc.setFontSize(6);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(gray[0], gray[1], gray[2]);
+  const taglineWidth = doc.getTextWidth(tagline);
+  const lineLength = 10;
+  const taglineStartX = logoCenter - taglineWidth / 2;
+  const lineStartX = taglineStartX - lineLength - 4;
+  const lineEndX = taglineStartX + taglineWidth + 4;
+  doc.setDrawColor(gray[0], gray[1], gray[2]);
+  doc.setLineWidth(0.2);
+  doc.line(lineStartX, taglineY, lineStartX + lineLength, taglineY);
+  doc.text(tagline, logoCenter, taglineY, { align: "center" });
+  doc.line(lineEndX, taglineY, lineEndX + lineLength, taglineY);
+
+  // Business address & contact below logo
+  const bizInfoY = taglineY + 8;
   doc.setFontSize(8);
   doc.setFont("helvetica", "normal");
   doc.setTextColor(gray[0], gray[1], gray[2]);
   if (business.address) {
-    doc.text(business.address, pageWidth / 2, 32, { align: "center" });
+    doc.text(business.address, pageWidth / 2, bizInfoY, { align: "center" });
   }
   const contactParts: string[] = [];
   if (business.phone) contactParts.push(`Tel: ${business.phone}`);
   if (business.email) contactParts.push(`Email: ${business.email}`);
   if (contactParts.length > 0) {
-    doc.text(contactParts.join(" | "), pageWidth / 2, 38, { align: "center" });
+    doc.text(contactParts.join(" | "), pageWidth / 2, bizInfoY + 6, { align: "center" });
   }
   if (business.gstNumber) {
-    doc.text(`GSTIN: ${business.gstNumber}`, pageWidth / 2, 44, { align: "center" });
+    doc.text(`GSTIN: ${business.gstNumber}`, pageWidth / 2, bizInfoY + 12, { align: "center" });
   }
 
   // Separator
   doc.setDrawColor(220, 210, 240);
   doc.setLineWidth(0.3);
-  doc.line(margin, 48, pageWidth - margin, 48);
+  doc.line(margin, bizInfoY + 16, pageWidth - margin, bizInfoY + 16);
 
   // ======== INVOICE TITLE ========
   doc.setFontSize(16);
   doc.setFont("helvetica", "bold");
   doc.setTextColor(dark[0], dark[1], dark[2]);
-  doc.text("TAX INVOICE", pageWidth / 2, 57, { align: "center" });
+  doc.text("TAX INVOICE", pageWidth / 2, bizInfoY + 25, { align: "center" });
 
   // ======== INVOICE INFO & CUSTOMER ========
-  const infoY = 65;
+  const infoY = bizInfoY + 33;
 
   // Left side - Invoice details
   doc.setFontSize(8);

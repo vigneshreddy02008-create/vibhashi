@@ -56,15 +56,22 @@ export default function InvoicesPage() {
     if (!printWindow) return;
     printWindow.document.write(`
       <html><head><title>${invoice.invoiceNumber}</title>
-      <style>body{font-family:sans-serif;padding:40px;max-width:700px;margin:auto}
-      h1{color:#7c3aed;text-align:center}
-      table{width:100%;border-collapse:collapse;margin-top:20px}
+      <style>body{font-family:'Georgia','Times New Roman',serif;padding:40px;max-width:700px;margin:auto}
+      .brand{text-align:center;margin-bottom:20px}
+      .brand-v{font-family:'Georgia','Times New Roman',serif;font-size:22px;font-weight:bold;font-style:italic;color:#7c3aed;display:inline}
+      .brand-rest{font-family:'Georgia','Times New Roman',serif;font-size:13px;font-weight:300;text-transform:uppercase;letter-spacing:3px;color:#7c3aed;display:inline}
+      .tagline{font-size:8px;color:#999;letter-spacing:3px;margin-top:3px}
+      .tagline-line{display:inline-block;width:12px;height:0;border-top:1px solid #ccc;vertical-align:middle;margin:0 6px}
+      table{width:100%;border-collapse:collapse;margin-top:20px;font-family:sans-serif}
       th,td{padding:8px 12px;border-bottom:1px solid #eee;text-align:left}
       th{background:#f5f3ff;color:#6d28d9;font-size:12px}
       .total{font-size:18px;font-weight:bold;color:#7c3aed;text-align:right;margin-top:20px}
       .footer{text-align:center;color:#888;margin-top:40px;font-size:12px}
       </style></head><body>
-      <h1>Vibhashi Boutique</h1>
+      <div class="brand">
+        <span class="brand-v">V</span><span class="brand-rest">IBHASHI</span>
+        <div class="tagline"><span class="tagline-line"></span>GRACE IN EVERY DRAPE<span class="tagline-line"></span></div>
+      </div>
       <p style="text-align:center;color:#666">Invoice #${invoice.invoiceNumber}</p>
       <p style="text-align:center;color:#666">${new Date(invoice.createdAt).toLocaleDateString("en-IN")}</p>
       <p><strong>Customer:</strong> ${invoice.customerName} ${invoice.customerPhone ? `| ${invoice.customerPhone}` : ""}</p>
