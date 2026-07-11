@@ -50,13 +50,45 @@ export default function DashboardLayout({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { data: session, status } = useSession();
+  const { data: session, status, update } = useSession();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  const [livePermissions, setLivePermissions] = useState<Record<string, boolean>>({});
+  const [liveUser, setLiveUser] = useState<any>(null);
 
-  // Get user permissions
-  const user = session?.user as any;
-  const permissions = user?.permissions || {};
+  // Fetch fresh permissions from DB on mount, route change, and every 30s
+  useEffect(() => {
+    const fetchPermissions = async () => {
+      try {
+        const res = await fetch("/api/me");
+        if (res.ok) {
+          const data = await res.json();
+          setLivePermissions(data.permissions || {});
+          setLiveUser(data);
+        }
+      } catch {
+        // Fallback to session permissions
+      }
+    };
+    fetchPermissions();
+    // Re-fetch on route change
+    const interval = setInterval(fetchPermissions, 30000);
+    return () => clearInterval(interval);
+  }, [pathname]);
+
+  // Sync session with DB permissions when they change
+  useEffect(() => {
+    if (livePermissions && Object.keys(livePermissions).length > 0) {
+      const currentPerms = (session?.user as any)?.permissions;
+      if (JSON.stringify(currentPerms) !== JSON.stringify(livePermissions)) {
+        update({ permissions: livePermissions, role: liveUser?.role });
+      }
+    }
+  }, [livePermissions, session, update, liveUser]);
+
+  // Use live permissions from DB first, fallback to session JWT
+  const permissions = Object.keys(livePermissions).length > 0 ? livePermissions : ((session?.user as any)?.permissions || {});
+  const userRole = liveUser?.role || (session?.user as any)?.role || "staff";
 
   // Filter nav items by permissions
   const visibleNavItems = NAV_ITEMS.filter((item) => permissions[item.permission] === true);
