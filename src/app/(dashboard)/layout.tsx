@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { NoAccess } from "@/components/no-access";
 import type { Permission } from "@/lib/permissions";
 
 const NAV_ITEMS: { href: string; label: string; icon: any; permission: Permission }[] = [
@@ -101,6 +102,9 @@ export default function DashboardLayout({
     return item?.permission || null;
   };
 
+  // Check if user has any permissions at all
+  const hasNoAccess = status === "authenticated" && visibleNavItems.length === 0;
+
   // Redirect if current page requires a permission the user doesn't have
   useEffect(() => {
     if (Object.keys(permissions).length === 0) return;
@@ -140,6 +144,11 @@ export default function DashboardLayout({
   }
 
   if (!session) return null;
+
+  // Show No Access page if user has no permissions at all
+  if (hasNoAccess) {
+    return <NoAccess />;
+  }
 
   return (
     <div className="min-h-screen bg-background flex">
