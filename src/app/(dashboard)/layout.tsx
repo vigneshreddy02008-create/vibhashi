@@ -226,11 +226,20 @@ export default function DashboardLayout({
                 {session.user?.name?.[0] || "A"}
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-sidebar-foreground truncate">
-                  {session.user?.name || "Admin"}
-                </p>
+                <div className="flex items-center gap-2">
+                  <p className="text-sm font-medium text-sidebar-foreground truncate">
+                    {session.user?.name || "User"}
+                  </p>
+                  <span className={`shrink-0 text-[9px] font-semibold px-1.5 py-0.5 rounded-md ${
+                    userRole === "admin"
+                      ? "bg-violet-100 dark:bg-violet-500/20 text-violet-600 dark:text-violet-300"
+                      : "bg-gray-100 dark:bg-muted text-gray-500 dark:text-muted-foreground"
+                  }`}>
+                    {userRole === "admin" ? "Admin" : "Staff"}
+                  </span>
+                </div>
                 <p className="text-xs text-sidebar-foreground/60 truncate">
-                  {session.user?.email || "admin@vibhashi.com"}
+                  {session.user?.email || ""}
                 </p>
               </div>
             </div>
