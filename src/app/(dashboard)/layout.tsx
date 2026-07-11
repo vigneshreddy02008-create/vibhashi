@@ -179,7 +179,7 @@ export default function DashboardLayout({
         <div className="flex flex-col h-full">
           {/* Logo */}
           <div className="p-3 border-b border-sidebar-border flex justify-center">
-            <BrandLogo size="sm" showTagline={false} />
+            <BrandLogo size="sm" showTagline={false} color="#7A1F3D" />
           </div>
 
           {/* Navigation */}
