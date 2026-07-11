@@ -93,6 +93,26 @@ export default function DashboardLayout({
   // Filter nav items by permissions
   const visibleNavItems = NAV_ITEMS.filter((item) => permissions[item.permission] === true);
 
+  // Map route path to required permission
+  const getRequiredPermission = (path: string): Permission | null => {
+    const item = NAV_ITEMS.find(
+      (nav) => path === nav.href || (nav.href !== "/" && path.startsWith(nav.href))
+    );
+    return item?.permission || null;
+  };
+
+  // Redirect if current page requires a permission the user doesn't have
+  useEffect(() => {
+    if (Object.keys(permissions).length === 0) return;
+    if (status !== "authenticated") return;
+
+    const required = getRequiredPermission(pathname);
+    if (required && permissions[required] !== true && visibleNavItems.length > 0) {
+      // Redirect to first allowed page
+      router.replace(visibleNavItems[0].href);
+    }
+  }, [pathname, permissions, status, router, visibleNavItems]);
+
   useEffect(() => {
     const checkMobile = () => setIsMobile(window.innerWidth < 768);
     checkMobile();
