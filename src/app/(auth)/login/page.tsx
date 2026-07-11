@@ -175,47 +175,6 @@ export default function LoginPage() {
               </div>
             ))}
           </motion.div>
-
-          {/* Feature Pills */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.6 }}
-            className="flex flex-wrap justify-center gap-3 mt-10"
-          >
-            {["Smart Billing", "Inventory", "Analytics", "Customers"].map((feature, i) => (
-              <motion.div
-                key={feature}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.8 + i * 0.1 }}
-                className="px-4 py-2 rounded-full bg-white/5 border border-white/10 text-sm text-white/70 hover:bg-white/10 hover:border-violet-500/30 transition-all duration-300"
-              >
-                {feature}
-              </motion.div>
-            ))}
-          </motion.div>
-
-          {/* Decorative Stats */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 1.2 }}
-            className="grid grid-cols-3 gap-6 mt-16 max-w-sm mx-auto"
-          >
-            {[
-              { value: "99.9%", label: "Uptime" },
-              { value: "10x", label: "Faster" },
-              { value: "24/7", label: "Support" },
-            ].map((stat) => (
-              <div key={stat.label} className="text-center">
-                <p className="text-2xl font-bold bg-gradient-to-b from-white to-white/60 bg-clip-text text-transparent">
-                  {stat.value}
-                </p>
-                <p className="text-xs text-white/40 mt-1">{stat.label}</p>
-              </div>
-            ))}
-          </motion.div>
         </motion.div>
       </div>
 
