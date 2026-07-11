@@ -3,16 +3,15 @@ import { prisma } from "@/lib/db";
 import { hash } from "bcryptjs";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { requirePermission } from "@/lib/api-auth";
 
 export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await getServerSession(authOptions);
-    if (!session || (session.user as any)?.role !== "admin") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const auth = await requirePermission("team");
+    if ("error" in auth) return auth.error;
 
     const { id } = await params;
     const data = await req.json();
@@ -24,6 +23,10 @@ export async function PATCH(
     if (data.password) {
       updateData.password = await hash(data.password, 12);
     }
+    // Allow updating permissions (JSON field)
+    if (data.permissions !== undefined) {
+      updateData.permissions = data.permissions;
+    }
 
     const user = await prisma.user.update({
       where: { id },
@@ -34,6 +37,7 @@ export async function PATCH(
         email: true,
         role: true,
         isActive: true,
+        permissions: true,
       },
     });
 
@@ -49,14 +53,12 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await getServerSession(authOptions);
-    if (!session || (session.user as any)?.role !== "admin") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const auth = await requirePermission("team");
+    if ("error" in auth) return auth.error;
 
     const { id } = await params;
 
-    const currentUser = session.user as any;
+    const currentUser = auth.user;
     if (id === currentUser.id) {
       return NextResponse.json({ error: "Cannot delete yourself" }, { status: 400 });
     }

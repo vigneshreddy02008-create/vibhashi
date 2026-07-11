@@ -30,12 +30,14 @@ import {
   Users,
   UserPlus,
   ShieldCheck,
+  Shield,
   XCircle,
   CheckCircle2,
   Trash2,
   Loader2,
 } from "lucide-react";
 import { useFetch, mutate } from "@/lib/use-fetch";
+import { PermissionsEditor } from "@/components/permissions-editor";
 
 export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
@@ -124,6 +126,7 @@ export default function SettingsPage() {
   // Users Management
   const [showAddUser, setShowAddUser] = useState(false);
   const [newUser, setNewUser] = useState({ name: "", email: "", role: "staff" });
+  const [permEditorUser, setPermEditorUser] = useState<any>(null);
 
   const handleAddUser = async () => {
     if (!newUser.email) {
@@ -457,6 +460,11 @@ export default function SettingsPage() {
                         </div>
                       </div>
                       <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        {user.role !== "admin" && (
+                          <Button variant="ghost" size="sm" onClick={() => setPermEditorUser(user)} className="rounded-xl text-xs h-8">
+                            <Shield className="w-3.5 h-3.5 mr-1 text-violet-500" />Permissions
+                          </Button>
+                        )}
                         <Button variant="ghost" size="sm" onClick={() => handleToggleActive(user)} className="rounded-xl text-xs h-8">
                           {user.isActive ? <><XCircle className="w-3.5 h-3.5 mr-1 text-amber-500" />Deactivate</> : <><CheckCircle2 className="w-3.5 h-3.5 mr-1 text-emerald-500" />Activate</>}
                         </Button>
@@ -472,6 +480,17 @@ export default function SettingsPage() {
           </Card>
         </TabsContent>
       </Tabs>
+      {/* Permissions Editor Dialog */}
+      <PermissionsEditor
+        user={permEditorUser || { id: "", role: "staff" }}
+        open={!!permEditorUser}
+        onOpenChange={(open) => {
+          if (!open) setPermEditorUser(null);
+        }}
+        onSaved={() => {
+          mutate("/api/users");
+        }}
+      />
     </motion.div>
   );
 }

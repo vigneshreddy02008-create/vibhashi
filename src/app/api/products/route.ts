@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { requirePermission } from "@/lib/api-auth";
 
 export async function GET(req: NextRequest) {
+  const auth = await requirePermission("products");
+  if ("error" in auth) return auth.error;
   try {
     const { searchParams } = new URL(req.url);
     const all = searchParams.get("all");
@@ -46,6 +49,8 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const auth = await requirePermission("products");
+    if ("error" in auth) return auth.error;
     const data = await req.json();
     const product = await prisma.product.create({
       data: {
@@ -74,6 +79,8 @@ export async function POST(req: NextRequest) {
 
 export async function PUT(req: NextRequest) {
   try {
+    const auth = await requirePermission("products");
+    if ("error" in auth) return auth.error;
     const data = await req.json();
     const { id, ...updateData } = data;
     const product = await prisma.product.update({
@@ -90,6 +97,8 @@ export async function PUT(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
+    const auth = await requirePermission("products");
+    if ("error" in auth) return auth.error;
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
     if (!id) {

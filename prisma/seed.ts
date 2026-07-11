@@ -13,11 +13,25 @@ async function main() {
 
   const hashedPassword = await hash("admin123", 12);
 
+  // Admin user with all permissions
+  const adminPermissions = {
+    dashboard: true,
+    billing: true,
+    products: true,
+    customers: true,
+    invoices: true,
+    coupons: true,
+    inventory: true,
+    reports: true,
+    settings: true,
+    team: true,
+  };
+
   const result = await pool.query(
-    `INSERT INTO "User" (id, email, name, password, role, "isActive", "createdAt", "updatedAt")
-     VALUES (gen_random_uuid(), 'admin@vibhashi.com', 'Admin', $1, 'admin', true, NOW(), NOW())
-     ON CONFLICT (email) DO UPDATE SET name = 'Admin' RETURNING id, email`,
-    [hashedPassword]
+    `INSERT INTO "User" (id, email, name, password, role, "isActive", permissions, "createdAt", "updatedAt")
+     VALUES (gen_random_uuid(), 'admin@vibhashi.com', 'Admin', $1, 'admin', true, $2::jsonb, NOW(), NOW())
+     ON CONFLICT (email) DO UPDATE SET name = 'Admin', permissions = $2::jsonb RETURNING id, email`,
+    [hashedPassword, JSON.stringify(adminPermissions)]
   );
 
   console.log(`✅ Admin user created: ${result.rows[0].email}`);

@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { requirePermission } from "@/lib/api-auth";
 
 export async function POST(req: NextRequest) {
+  const auth = await requirePermission("inventory");
+  if ("error" in auth) return auth.error;
   try {
     const data = await req.json();
     const { productId, quantity, unitPrice, supplier, notes } = data;

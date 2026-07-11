@@ -20,6 +20,13 @@ export default function LoginPage() {
 
   useEffect(() => {
     setMounted(true);
+
+    // Read error from URL query params (e.g., from denied Google sign-in)
+    const params = new URLSearchParams(window.location.search);
+    const errParam = params.get("error");
+    if (errParam) {
+      setError(decodeURIComponent(errParam));
+    }
   }, []);
 
   const handleLogin = async (e: React.FormEvent) => {

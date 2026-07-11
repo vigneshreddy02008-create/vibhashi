@@ -29,17 +29,18 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import type { Permission } from "@/lib/permissions";
 
-const NAV_ITEMS = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/billing", label: "Billing", icon: Receipt },
-  { href: "/products", label: "Products", icon: ShoppingBag },
-  { href: "/customers", label: "Customers", icon: Users },
-  { href: "/invoices", label: "Invoices", icon: FileText },
-  { href: "/coupons", label: "Coupons", icon: Ticket },
-  { href: "/inventory", label: "Inventory", icon: Package },
-  { href: "/reports", label: "Reports", icon: BarChart3 },
-  { href: "/settings", label: "Settings", icon: Settings },
+const NAV_ITEMS: { href: string; label: string; icon: any; permission: Permission }[] = [
+  { href: "/", label: "Dashboard", icon: LayoutDashboard, permission: "dashboard" },
+  { href: "/billing", label: "Billing", icon: Receipt, permission: "billing" },
+  { href: "/products", label: "Products", icon: ShoppingBag, permission: "products" },
+  { href: "/customers", label: "Customers", icon: Users, permission: "customers" },
+  { href: "/invoices", label: "Invoices", icon: FileText, permission: "invoices" },
+  { href: "/coupons", label: "Coupons", icon: Ticket, permission: "coupons" },
+  { href: "/inventory", label: "Inventory", icon: Package, permission: "inventory" },
+  { href: "/reports", label: "Reports", icon: BarChart3, permission: "reports" },
+  { href: "/settings", label: "Settings", icon: Settings, permission: "settings" },
 ];
 
 export default function DashboardLayout({
@@ -52,6 +53,13 @@ export default function DashboardLayout({
   const { data: session, status } = useSession();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+
+  // Get user permissions
+  const user = session?.user as any;
+  const permissions = user?.permissions || {};
+
+  // Filter nav items by permissions
+  const visibleNavItems = NAV_ITEMS.filter((item) => permissions[item.permission] === true);
 
   useEffect(() => {
     const checkMobile = () => setIsMobile(window.innerWidth < 768);
@@ -125,7 +133,7 @@ export default function DashboardLayout({
           {/* Navigation */}
           <ScrollArea className="flex-1 px-3 py-4">
             <nav className="space-y-1">
-              {NAV_ITEMS.map((item) => {
+              {visibleNavItems.map((item) => {
                 const isActive = pathname === item.href ||
                   (item.href !== "/" && pathname.startsWith(item.href));
                 const Icon = item.icon;

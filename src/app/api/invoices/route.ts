@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { generateInvoiceNumber, incrementInvoiceNumber } from "@/lib/invoice-server";
+import { requirePermission } from "@/lib/api-auth";
 
 export async function GET(req: NextRequest) {
+  const auth = await requirePermission("invoices");
+  if ("error" in auth) return auth.error;
   try {
     const { searchParams } = new URL(req.url);
     const search = searchParams.get("search");
@@ -38,6 +41,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const auth = await requirePermission("invoices");
+    if ("error" in auth) return auth.error;
+
     const data = await req.json();
     const invoiceNumber = await generateInvoiceNumber();
 

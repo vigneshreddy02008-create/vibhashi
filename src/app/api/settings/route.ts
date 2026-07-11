@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { requirePermission } from "@/lib/api-auth";
 
 export async function GET() {
+  const auth = await requirePermission("settings");
+  if ("error" in auth) return auth.error;
   try {
     // Use upsert to avoid sequential findUnique+create (and eliminate race condition)
     const settings = await prisma.businessSetting.upsert({
@@ -23,6 +26,8 @@ export async function GET() {
 
 export async function PUT(req: NextRequest) {
   try {
+    const auth = await requirePermission("settings");
+    if ("error" in auth) return auth.error;
     const data = await req.json();
     const settings = await prisma.businessSetting.upsert({
       where: { id: "default" },

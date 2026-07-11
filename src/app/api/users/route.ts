@@ -1,14 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { requirePermission } from "@/lib/api-auth";
+import { STAFF_DEFAULT_PERMISSIONS } from "@/lib/permissions";
 
 export async function GET() {
   try {
-    const session = await getServerSession(authOptions);
-    if (!session || (session.user as any)?.role !== "admin") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const auth = await requirePermission("team");
+    if ("error" in auth) return auth.error;
 
     const users = await prisma.user.findMany({
       select: {
@@ -17,6 +15,7 @@ export async function GET() {
         email: true,
         role: true,
         isActive: true,
+        permissions: true,
         createdAt: true,
       },
       orderBy: { createdAt: "desc" },
@@ -31,10 +30,8 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
-    const session = await getServerSession(authOptions);
-    if (!session || (session.user as any)?.role !== "admin") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const auth = await requirePermission("team");
+    if ("error" in auth) return auth.error;
 
     const { name, email, role } = await req.json();
 
@@ -53,6 +50,7 @@ export async function POST(req: NextRequest) {
         email,
         role: role || "staff",
         isActive: true,
+        permissions: role === "staff" ? STAFF_DEFAULT_PERMISSIONS : undefined,
       },
       select: {
         id: true,
@@ -60,6 +58,7 @@ export async function POST(req: NextRequest) {
         email: true,
         role: true,
         isActive: true,
+        permissions: true,
         createdAt: true,
       },
     });
